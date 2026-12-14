@@ -1,0 +1,20 @@
+# Datos y artefactos (no deben entrar a la imagen)
+data/
+*.db
+*.db-wal
+*.db-shm
+*.jsonl
+mi_pc.jsonl
+real.db
+
+# Documentos y empaquetados
+docs/
+*.docx
+*.pdf
+*.zip
+
+# Cache de Python / sistema
+__pycache__/
+*.pyc
+.git/
+.gitignore

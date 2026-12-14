@@ -1,0 +1,25 @@
+VIGÍA-SOC + CYBER KILL CHAIN — INICIO EN 60 SEGUNDOS
+
+REQUISITO: Python 3.10 o superior. No requiere pip ni conexión a internet.
+
+WINDOWS 10/11:
+  1. Extrae todo el ZIP en una carpeta.
+  2. Haz doble clic en iniciar_windows.bat
+     (Si Windows impide ejecutar BAT, usa CMD: py -3 -m vigia_soc serve)
+  3. Abre http://127.0.0.1:8765
+
+KALI LINUX / UBUNTU:
+  1. Descomprime el ZIP.
+  2. Abre terminal en la carpeta VIGIA_SOC_PRO.
+  3. Ejecuta ./iniciar_linux.sh
+  4. Abre http://127.0.0.1:8765
+
+El panel abre con una base sintética incluida: 47 eventos / 11 alertas (7 fases).
+Para repetir el motor: python -m vigia_soc demo (o python3 en Linux)
+Para analizar un artefacto codificado (Sesion 5): python -m vigia_soc inspect lab/muestra_codificada.b64.txt
+Para generar el plan de respuesta: python -m vigia_soc respond  (crea data/plan_respuesta.md)
+Para probar reglas: python -m unittest discover -s tests -v  (16 pruebas)
+Para exportar CSV: python -m vigia_soc export data/alertas.csv
+
+EL SOFTWARE NO BLOQUEA EQUIPOS NI CONFIRMA INTRUSIONES AUTOMÁTICAMENTE.
+Lee README.md y docs/GUIA_DE_EXPOSICION.md para la sustentación.

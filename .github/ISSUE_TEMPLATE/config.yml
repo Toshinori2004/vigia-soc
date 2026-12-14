@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: "🔒 Reporte de seguridad"
+    url: https://github.com/Toshinori2004/vigia-soc/security/advisories/new
+    about: "No uses issues públicos para vulnerabilidades. Repórtalas de forma privada aquí (ver SECURITY.md)."
+  - name: "💬 Preguntas y debate"
+    url: https://github.com/Toshinori2004/vigia-soc/discussions
+    about: "Dudas de uso, ideas y conversación general."

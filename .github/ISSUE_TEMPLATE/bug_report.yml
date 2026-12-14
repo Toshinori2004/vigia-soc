@@ -1,0 +1,57 @@
+name: "🐛 Reporte de error"
+description: Informa de un comportamiento incorrecto en VIGÍA-SOC.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Gracias por ayudar a mejorar VIGÍA-SOC. **No reportes vulnerabilidades de seguridad aquí** — sigue `SECURITY.md`.
+  - type: textarea
+    id: descripcion
+    attributes:
+      label: Descripción del error
+      description: ¿Qué ocurre y qué esperabas que ocurriera?
+    validations:
+      required: true
+  - type: textarea
+    id: pasos
+    attributes:
+      label: Pasos para reproducir
+      description: Comandos exactos y datos usados.
+      placeholder: |
+        1. python -m vigia_soc demo
+        2. python -m vigia_soc serve
+        3. ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Versión de VIGÍA-SOC
+      placeholder: "0.1.0 (salida de: python -m vigia_soc --version)"
+    validations:
+      required: true
+  - type: dropdown
+    id: so
+    attributes:
+      label: Sistema operativo
+      options:
+        - Windows
+        - Linux
+        - macOS
+        - Docker
+    validations:
+      required: true
+  - type: input
+    id: python
+    attributes:
+      label: Versión de Python
+      placeholder: "3.12.x"
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Mensajes o trazas
+      description: Pega aquí cualquier error de la consola.
+      render: shell
