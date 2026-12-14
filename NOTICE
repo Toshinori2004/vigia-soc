@@ -1,0 +1,16 @@
+VIGÍA-SOC
+Copyright 2026 The VIGÍA-SOC Authors
+
+This product includes software developed as an open-source Security
+Operations Center (SOC) learning project with detection mapped to the
+Cyber Kill Chain.
+
+Licensed under the Apache License, Version 2.0 (see the LICENSE file).
+
+This software is built entirely on the Python Standard Library and
+has no third-party runtime dependencies.
+
+"Cyber Kill Chain" is a concept introduced by Lockheed Martin Corporation.
+"MITRE ATT&CK" is a registered trademark of The MITRE Corporation.
+These names are used only to describe the mapping performed by this tool
+and do not imply any endorsement or affiliation.

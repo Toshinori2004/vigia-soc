@@ -1,0 +1,3 @@
+Oct 20 12:01:05 lab-ubuntu sshd[101]: Failed password for root from 192.0.2.12 port 50001 ssh2
+Oct 20 12:01:08 lab-ubuntu sshd[101]: Failed password for invalid user test from 192.0.2.12 port 50001 ssh2
+Oct 20 12:01:10 lab-ubuntu sshd[101]: Accepted password for ana from 192.0.2.15 port 60000 ssh2

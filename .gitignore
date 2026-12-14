@@ -1,0 +1,38 @@
+# === Datos y salidas generadas =============================================
+# NUNCA se publican: pueden contener telemetría real del equipo (datos personales).
+data/*
+!data/.gitkeep
+*.db
+*.db-wal
+*.db-shm
+*.jsonl
+fim_baseline.json
+real.db
+mi_pc.jsonl
+
+# === Python ================================================================
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+build/
+dist/
+.venv/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# === Editor / Sistema operativo ===========================================
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+
+# === Artefactos que no forman parte del código =============================
+*.docx
+*.pdf
+*.zip

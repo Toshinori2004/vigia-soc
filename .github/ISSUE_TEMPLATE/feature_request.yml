@@ -1,0 +1,29 @@
+name: "💡 Propuesta de mejora"
+description: Sugiere una regla, un recolector o una función nueva.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problema
+    attributes:
+      label: ¿Qué problema resuelve?
+      description: Describe la necesidad o el caso de uso.
+    validations:
+      required: true
+  - type: textarea
+    id: propuesta
+    attributes:
+      label: Propuesta
+      description: ¿Cómo lo resolverías? Si es una regla de detección, indica señal, fase y límites.
+    validations:
+      required: true
+  - type: textarea
+    id: alternativas
+    attributes:
+      label: Alternativas consideradas
+  - type: checkboxes
+    id: principios
+    attributes:
+      label: Compatibilidad con los principios del proyecto
+      options:
+        - label: No introduce dependencias de terceros (solo biblioteca estándar).
+        - label: No ejecuta contenido no confiable ni automatiza acciones sin confirmación.

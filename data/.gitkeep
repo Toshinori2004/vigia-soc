@@ -1,0 +1,3 @@
+# Esta carpeta guarda la base SQLite y las salidas en tiempo de ejecución.
+# Su contenido está excluido por .gitignore (puede incluir telemetría real).
+# Ejecuta `python -m vigia_soc demo` para generar la base de demostración.

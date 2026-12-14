@@ -1,0 +1,66 @@
+===============================================================
+  VIGIA-SOC  -  Como ejecutarlo (Windows)
+===============================================================
+
+REQUISITO (una sola vez por PC)
+-------------------------------
+Tener Python instalado. Para comprobar, abre PowerShell y escribe:
+    py -3 --version
+Si no lo tienes, instalalo desde https://www.python.org/downloads/
+  -> IMPORTANTE: marca la casilla "Add Python to PATH" al instalar.
+
+
+PASOS (lo mas facil)
+--------------------
+1. Copia la carpeta VIGIA_SOC_PRO completa a la otra PC
+   (o descomprime el ZIP VIGIA_SOC_PRO_Codigo_Fuente_y_Demo.zip).
+
+2. Entra a la carpeta y haz DOBLE CLIC en:
+
+     VIGIA-SOC.bat
+
+   Se abre un menu con dos opciones:
+     [1] Analizar ESTA PC  -> procesos y conexiones reales del equipo
+     [2] Ver demostracion  -> datos de laboratorio (11 alertas de ejemplo)
+
+3. Se abre tu navegador solo en:
+
+     http://127.0.0.1:8765
+
+   (Si no se abre solo, escribe tu mismo esa direccion en Chrome/Edge.)
+
+4. Para cerrar: ve a la ventana negra (consola) y pulsa Ctrl + C,
+   o simplemente cierra esa ventana.
+
+
+COMO SE USA EL PANEL
+--------------------
+- Arriba ves los totales (eventos, alertas, equipos, reglas).
+- HAZ CLIC en el numero de "EVENTOS PROCESADOS" o "ALERTAS
+  GENERADAS": te baja directo a la lista correspondiente.
+- MODULO 05 (Consola de alertas): cada alerta; haz CLIC en una fila
+  para ver su evidencia, la regla y el plan de respuesta sugerido.
+- MODULO 06 (Registro de eventos): la lista de todo lo procesado;
+  cada proceso muestra su linea de comandos. Puedes buscar y filtrar.
+
+
+POR COMANDOS (alternativa)
+--------------------------
+    cd "RUTA\A\VIGIA_SOC_PRO"
+    py -3 -m vigia_soc demo
+    py -3 -m vigia_soc serve
+Luego abre http://127.0.0.1:8765
+(Si el puerto 8765 esta ocupado:  py -3 -m vigia_soc serve --port 8770
+ y abres http://127.0.0.1:8770)
+
+
+NOTAS
+-----
+- Es LOCAL y seguro: el panel solo abre en TU navegador (127.0.0.1),
+  no se publica en internet.
+- Es de SOLO LECTURA: no bloquea ni modifica nada del equipo.
+- En un PC sano "Analizar esta PC" puede mostrar 0 alertas: eso es
+  lo correcto, no un fallo. El valor esta en ver la telemetria.
+- Si Windows muestra aviso de SmartScreen al abrir el .bat:
+  "Mas informacion" -> "Ejecutar de todas formas".
+===============================================================

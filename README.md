@@ -1,0 +1,205 @@
+<div align="center">
+
+# VIGÍA-SOC
+
+### Centro de Operaciones de Seguridad (SOC) con detección explicable y mapeo a la Cyber Kill Chain
+
+[![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
+[![Python](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/)
+[![Dependencias](https://img.shields.io/badge/dependencias-0-success.svg)](#por-qué-sin-dependencias)
+[![Plataformas](https://img.shields.io/badge/plataformas-Windows%20%7C%20Linux%20%7C%20Docker-lightgrey.svg)](#inicio-rápido)
+[![Estado](https://img.shields.io/badge/estado-beta%20(v0.1.0)-orange.svg)](CHANGELOG.md)
+<!-- Tras publicar, reemplaza Toshinori2004 por tu usuario/organización de GitHub: -->
+<!-- [![CI](https://github.com/Toshinori2004/vigia-soc/actions/workflows/ci.yml/badge.svg)](https://github.com/Toshinori2004/vigia-soc/actions) -->
+
+Correlaciona telemetría de **Linux, Windows y red**, genera **alertas verificables** con su evidencia y las ubica en las **siete fases de la Cyber Kill Chain** — todo local, sin dependencias y auditable. Panel web, contención manual de procesos y análisis estático de artefactos (sin ejecutarlos).
+
+<img src="docs/img/panel.jpg" alt="Panel de VIGÍA-SOC" width="760">
+
+</div>
+
+> **English TL;DR.** VIGÍA-SOC is a transparent, dependency-free SOC/correlation engine written in pure Python. It ingests Linux/Windows/network telemetry, raises explainable alerts with traceable evidence, maps each one to a Cyber Kill Chain phase, serves a local read-only dashboard, statically analyses encoded artifacts **without executing them**, and offers **human-in-the-loop** process containment. It is a focused, honest tool — not an enterprise SIEM/EDR.
+
+---
+
+## Tabla de contenido
+
+- [¿Qué es y qué no es?](#qué-es-y-qué-no-es)
+- [Características](#características)
+- [Capturas](#capturas)
+- [Inicio rápido](#inicio-rápido)
+- [Comandos (CLI)](#comandos-cli)
+- [Reglas de detección y fases](#reglas-de-detección-y-fases)
+- [Arquitectura](#arquitectura)
+- [Respuesta y contención](#respuesta-y-contención)
+- [Pruebas](#pruebas)
+- [Seguridad del propio software](#seguridad-del-propio-software)
+- [Hoja de ruta](#hoja-de-ruta)
+- [Contribuir](#contribuir)
+- [Licencia](#licencia)
+- [Aviso ético y legal](#aviso-ético-y-legal)
+
+---
+
+## ¿Qué es y qué no es?
+
+VIGÍA-SOC nace como proyecto educativo y crece como herramienta de ciberseguridad defensiva. Su valor está en la **transparencia**: cada detección es una hipótesis con su evidencia a la vista, y todo el comportamiento es inspeccionable y reproducible.
+
+| ✅ Qué **es** | ❌ Qué **no es** |
+|---|---|
+| Un motor de correlación explicable, local y portátil | Un SIEM/EDR comercial a gran escala |
+| Detección por reglas mapeada a la Cyber Kill Chain | Un IDS/IPS de red que inspecciona tráfico en línea |
+| Un panel de solo lectura con evidencia trazable | Un bloqueador automático de amenazas |
+| Contención manual de procesos (con confirmación) | Una herramienta que actúa por su cuenta |
+| Análisis estático de artefactos **sin ejecutarlos** | Un motor que atribuye autoría de un ataque |
+
+> Las alertas son **hipótesis** basadas en evidencia, no confirmaciones de intrusión. La recolección es puntual (una fotografía por ejecución), no vigilancia continua, y **requiere autorización** del responsable del activo.
+
+## Características
+
+- 🧩 **Normalización estricta** de eventos heterogéneos a un contrato único, con identificador **SHA-256** (deduplicación idempotente).
+- 🔗 **11 reglas (R01–R11)** con correlación por ventana temporal, cada una con fase, severidad, recomendación y evidencia.
+- 🎯 **Mapeo a la Cyber Kill Chain** (7 fases): del reconocimiento a las acciones sobre los objetivos.
+- 🖥️ **Panel web local** (`127.0.0.1`) de solo lectura: métricas, mapa de fases, severidad y consola de alertas con trazabilidad.
+- 🛡️ **Contención manual** de procesos (*human-in-the-loop*): selección + confirmación, con PIDs del sistema protegidos.
+- 🔬 **Análisis estático** de artefactos codificados (Base64/XOR/hex, entropía, **AST** sin `exec`/`eval`, extracción de IOC).
+- 🧪 **19 pruebas** automáticas (unittest) que corren igual en **Windows, Linux y Docker**.
+- 🐳 **Reproducible con Docker**; imagen pequeña y determinista.
+- 📦 **Cero dependencias de terceros** — solo la biblioteca estándar de Python.
+
+### ¿Por qué sin dependencias?
+
+Una herramienta de seguridad debe ser auditable y no introducir, ella misma, riesgo de cadena de suministro. VIGÍA-SOC usa únicamente la biblioteca estándar de Python (`sqlite3`, `http.server`, `ast`, `hashlib`, `argparse`, `unittest`), por lo que se puede leer de principio a fin y no depende de paquetes externos.
+
+## Capturas
+
+| Consola de alertas (detección) | Diagrama de arquitectura |
+|---|---|
+| <img src="docs/img/consola-alertas.jpg" width="420"> | <img src="docs/img/arquitectura.png" width="300"> |
+
+## Inicio rápido
+
+Requisito único: **Python 3.10 o superior**. No hay que instalar nada más.
+
+```bash
+git clone https://github.com/Toshinori2004/vigia-soc.git
+cd vigia-soc
+python -m vigia_soc demo      # carga telemetría de demostración (47 eventos → 11 alertas)
+python -m vigia_soc serve     # abre el panel en http://127.0.0.1:8765
+```
+
+En **Windows** puedes usar `py -3` en vez de `python`, o el lanzador `VIGIA-SOC.bat` (doble clic → menú).
+
+### Con Docker
+
+```bash
+docker build -t vigia-soc .
+docker run --rm -p 8765:8765 vigia-soc        # panel en http://127.0.0.1:8765
+docker run --rm vigia-soc python -m unittest discover -s tests   # pruebas en el contenedor
+```
+
+### Instalación como paquete (opcional)
+
+```bash
+pip install -e .
+vigia-soc demo && vigia-soc serve
+```
+
+## Comandos (CLI)
+
+```bash
+python -m vigia_soc <comando> [--db data/vigia.db]
+```
+
+| Comando | Qué hace |
+|---|---|
+| `demo` | Inserta telemetría sintética y genera alertas (idempotente). |
+| `ingest <archivo.jsonl>` | Importa eventos recolectados (con autorización). |
+| `analyze` | Reevalúa las reglas sobre la base existente. |
+| `summary` | Resumen de métricas en JSON. |
+| `inspect <artefacto>` | Análisis estático de un artefacto, **sin ejecutarlo**. |
+| `respond` | Genera un plan de respuesta sugerido (no ejecuta acciones). |
+| `export <archivo.csv>` | Exporta las alertas a CSV. |
+| `fim-baseline <carpeta>` / `fim-check <carpeta>` | Integridad SHA-256 de archivos. |
+| `serve [--port 8765] [--host 127.0.0.1]` | Panel web local de solo lectura. |
+
+## Reglas de detección y fases
+
+| Regla | Fase (Cyber Kill Chain) | Señal / condición | Límite honesto |
+|---|---|---|---|
+| R01 | 1 · Reconocimiento | ≥6 puertos distintos por origen en 5 min | También marca escaneos autorizados |
+| R11 | 2 · Armamento | Artefacto codificado con indicio de ejecución (AST, sin ejecutar) | Decodificar no prueba malware |
+| R02 | 3 · Entrega | Adjunto con extensión riesgosa | Extensión ≠ malware |
+| R03 | 4 · Explotación | Ofimática → PowerShell/CMD o `-EncodedCommand` | Puede ser actividad legítima |
+| R07 | 4 · Explotación | ≥5 fallos de autenticación en 10 min | Anomalía de acceso, no explotación confirmada |
+| R08 | 4 · Explotación | Acceso correcto tras ≥3 fallos en 15 min | El éxito no confirma compromiso |
+| R04 | 5 · Instalación | Nueva tarea programada / cambio en cron | Puede ser cambio administrativo |
+| R09 | 5 · Instalación | SHA-256 distinto de la línea base | No atribuye intención ni autor |
+| R05 | 6 · Comando y control | ≥4 conexiones con intervalos de 50–70 s | La periodicidad no demuestra C2 |
+| R06 | 7 · Acciones s/ objetivos | ≥6 archivos distintos cambiados en 2 min | Backup/indexación pueden coincidir |
+| R10 | 7 · Acciones s/ objetivos | Transferencia saliente ≥5 MB | El tamaño no demuestra exfiltración |
+
+La columna de la fase **orienta el triage**, no es una verdad forense.
+
+## Arquitectura
+
+<div align="center"><img src="docs/img/arquitectura.png" width="420"></div>
+
+Pipeline de responsabilidad única por módulo: recolección → normalización (contrato + SHA-256) → persistencia (SQLite WAL) → detección y correlación → mapeo a la Kill Chain → respuesta → panel local. Detalle en [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
+
+## Respuesta y contención
+
+VIGÍA-SOC **no bloquea de forma automática**. La contención convierte una hipótesis en una acción, siempre con decisión humana:
+
+<div align="center"><img src="docs/img/flujo.png" width="760"></div>
+
+El operador selecciona el proceso y confirma; la función de contención protege los PID del sistema (0–4) y el propio servidor, y usa `taskkill` en Windows o `SIGKILL` en POSIX. Las acciones con efecto exigen una cabecera anti-CSRF propia (`X-Vigia`), de modo que solo el panel puede invocarlas.
+
+## Pruebas
+
+```bash
+python -m unittest discover -s tests -v
+```
+
+19 pruebas cubren normalización, detección regla por regla, cabeceras de seguridad del panel y la contención (con un proceso "canario" que se crea y se finaliza dentro de la propia prueba).
+
+<div align="center"><img src="docs/img/pruebas-kali.png" width="640"></div>
+
+## Seguridad del propio software
+
+- Escucha solo en `127.0.0.1` (la opción `0.0.0.0` es exclusiva del contenedor/laboratorio).
+- **Content-Security-Policy** estricta; valores del panel insertados como texto (mitiga XSS).
+- Acciones con efecto protegidas con cabecera **anti-CSRF**; PID del sistema **protegidos**.
+- Recolectores de **solo lectura**; el análisis de artefactos **nunca ejecuta** el contenido.
+- Imagen Docker con usuario **sin privilegios**. Sin conexiones salientes ni CDN.
+
+Reporte de vulnerabilidades: ver [`SECURITY.md`](SECURITY.md).
+
+## Hoja de ruta
+
+VIGÍA-SOC crece por fases, a la vista de la comunidad. Próximos objetivos (no implementados aún):
+
+- [ ] Modo **monitoreo continuo** (daemon), no solo recolección puntual.
+- [ ] Mapeo a **MITRE ATT&CK** además de la Cyber Kill Chain.
+- [ ] Reglas en formato **declarativo** (estilo Sigma) y más reglas.
+- [ ] Recolector nativo de procesos para **Linux**; ingesta de **syslog**.
+- [ ] Export a **STIX** y **notificaciones** (webhook).
+- [ ] **Autenticación** del panel y agregación **multi-host**.
+
+¿Te interesa alguna? Abre un *issue* o un *pull request*.
+
+## Contribuir
+
+¡Las contribuciones son bienvenidas! Lee la [guía de contribución](CONTRIBUTING.md) y el [código de conducta](CODE_OF_CONDUCT.md). En resumen: abre un issue para proponer un cambio, crea una rama, añade pruebas y asegúrate de que `python -m unittest discover -s tests` pasa.
+
+## Licencia
+
+Distribuido bajo la licencia **Apache-2.0**. Ver [`LICENSE`](LICENSE) y [`NOTICE`](NOTICE).
+
+## Aviso ético y legal
+
+VIGÍA-SOC es una herramienta **defensiva y educativa**. La recolección de telemetría y la finalización de procesos deben realizarse **solo sobre activos propios o con autorización expresa** del responsable; su uso sobre sistemas de terceros sin consentimiento puede constituir una infracción. La herramienta no automatiza bloqueos ni atribuye autoría, y presenta sus detecciones como hipótesis que requieren validación humana. Los datos de demostración son ficticios.
+
+---
+
+<div align="center"><sub>Hecho con 🛡️ para la comunidad de ciberseguridad.</sub></div>

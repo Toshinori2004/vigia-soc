@@ -1,0 +1,141 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Respuesta y remediación GUIADA (human-in-the-loop).
+
+VIGÍA-SOC **no ejecuta** ninguna de estas acciones: genera un plan de respuesta
+sugerido por regla para que un analista lo apruebe y lo aplique manualmente.
+Toda acción propuesta debe ser **reversible** y pasar por control de cambios.
+Un bloqueo automático ante un falso positivo puede causar indisponibilidad; por
+eso la contención siempre exige validación humana previa.
+"""
+from datetime import datetime, timezone
+from pathlib import Path
+from .detection import RULES, PHASES
+
+BANNER = ('PLAN SUGERIDO — REQUIERE APROBACIÓN HUMANA. VIGÍA-SOC NO EJECUTA NINGUNA '
+          'ACCIÓN. Toda medida debe ser reversible y pasar por control de cambios.')
+
+# Playbook por regla: contención (acciones inmediatas, reversibles) y
+# seguimiento (verificación/erradicación). Texto orientativo, nunca ejecutado.
+PLAYBOOKS = {
+ 'R01': {'prioridad': 'Baja',
+   'contencion': ['Confirmar con firewall/IDS si el origen del sondeo es conocido y autorizado.',
+                  'Si no es autorizado, proponer una regla temporal de rate-limit para el origen (reversible).',
+                  'Registrar el evento en el caso y notificar al equipo de red.'],
+   'seguimiento': ['Revisar si el sondeo precede a intentos de autenticación o conexión.',
+                   'Documentar los puertos sondeados y la ventana temporal.']},
+ 'R11': {'prioridad': 'Media',
+   'contencion': ['Aislar el artefacto en almacenamiento controlado; no abrirlo ni ejecutarlo.',
+                  'Analizarlo en una sandbox aislada sin red (fuera de este prototipo).',
+                  'Si procede, bloquear en proxy/DNS el IOC extraído (dominio o URL) de forma reversible.'],
+   'seguimiento': ['Buscar el mismo SHA-256 del artefacto en otros equipos.',
+                   'Si se confirma malicioso, poner en cuarentena el adjunto y avisar al usuario receptor.']},
+ 'R02': {'prioridad': 'Media',
+   'contencion': ['Poner el adjunto en cuarentena en el gateway de correo (reversible).',
+                  'Verificar remitente y cabeceras; confirmar si otros usuarios lo recibieron.',
+                  'No abrir el adjunto; analizarlo en sandbox.'],
+   'seguimiento': ['Revisar reglas del filtro de correo para la extensión observada.',
+                   'Concienciar al usuario sobre el adjunto recibido.']},
+ 'R03': {'prioridad': 'Alta',
+   'contencion': ['Tras validación, aislar temporalmente el host de la red (contención reversible).',
+                  'Capturar el árbol de procesos y la línea de comandos como evidencia.',
+                  'Revisar políticas de macros y reglas de reducción de superficie (ASR).'],
+   'seguimiento': ['Correlacionar con eventos de autenticación y red del mismo host.',
+                   'Determinar si hubo ejecución efectiva o solo intento.']},
+ 'R07': {'prioridad': 'Media',
+   'contencion': ['Aplicar bloqueo temporal de la cuenta o del origen tras superar el umbral (reversible).',
+                  'Verificar la política de lockout y el estado de MFA.',
+                  'Comprobar si la IP de origen figura en listas de amenazas.'],
+   'seguimiento': ['Revisar si los fallos cesan tras el bloqueo.',
+                   'Documentar la ventana temporal y el número de intentos.']},
+ 'R08': {'prioridad': 'Alta',
+   'contencion': ['Forzar el cierre de sesión y el restablecimiento de credenciales de la cuenta afectada.',
+                  'Exigir re-autenticación con MFA.',
+                  'Revisar los accesos y acciones posteriores de esa sesión.'],
+   'seguimiento': ['Validar si el acceso fue legítimo (viaje, horario, dispositivo).',
+                   'Buscar movimiento lateral desde la cuenta.']},
+ 'R04': {'prioridad': 'Alta',
+   'contencion': ['Validar si la tarea programada o cron corresponde a un cambio autorizado.',
+                  'Si no está autorizado, deshabilitar la tarea (reversible) y conservar su definición como evidencia.',
+                  'Revisar otros mecanismos de persistencia relacionados.'],
+   'seguimiento': ['Identificar el proceso o usuario que creó la tarea.',
+                   'Revisar el historial de control de cambios.']},
+ 'R09': {'prioridad': 'Alta',
+   'contencion': ['Comparar el archivo con la copia de respaldo y el control de cambios autorizado.',
+                  'Si el cambio no está autorizado, restaurar desde respaldo y preservar el alterado como evidencia.',
+                  'Revisar qué proceso o usuario tuvo acceso de escritura.'],
+   'seguimiento': ['Recalcular la línea base tras validar el cambio legítimo.',
+                   'Verificar la integridad de archivos relacionados.']},
+ 'R05': {'prioridad': 'Alta',
+   'contencion': ['Tras validación, bloquear el destino (IP:puerto) en proxy/firewall de forma reversible.',
+                  'Identificar el proceso responsable de las conexiones periódicas.',
+                  'Capturar el tráfico para análisis; no asumir C2 sin más señales.'],
+   'seguimiento': ['Correlacionar con DNS y proxy para confirmar el patrón.',
+                   'Revisar otros hosts con el mismo destino.']},
+ 'R06': {'prioridad': 'Alta',
+   'contencion': ['Tras validación, suspender temporalmente el proceso o usuario responsable (reversible).',
+                  'Verificar si corresponde a un backup o indexación legítima.',
+                  'Revisar respaldos y la integridad de los archivos afectados.'],
+   'seguimiento': ['Determinar el alcance de los archivos modificados.',
+                   'Evaluar necesidad de restauración desde respaldo.']},
+ 'R10': {'prioridad': 'Media',
+   'contencion': ['Revisar el destino y el volumen de la transferencia contra la línea base.',
+                  'Si es anómalo, limitar o bloquear el flujo de salida de forma reversible.',
+                  'Preservar los registros de la transferencia para análisis.'],
+   'seguimiento': ['Identificar el proceso y el usuario de la transferencia.',
+                   'Verificar si el destino es conocido y autorizado.']},
+}
+
+
+def build_plan(alert):
+    """Construye el plan de respuesta sugerido para una alerta. No ejecuta nada."""
+    rid = alert['rule_id']
+    book = PLAYBOOKS.get(rid, {'prioridad': 'Media', 'contencion': [], 'seguimiento': []})
+    phase = alert.get('phase', RULES.get(rid, (0,))[0])
+    return {
+        'rule_id': rid,
+        'title': alert.get('title', RULES.get(rid, (0, '', ''))[2] if rid in RULES else ''),
+        'phase': phase,
+        'phase_name': PHASES[phase - 1] if 1 <= phase <= len(PHASES) else '',
+        'severity': alert.get('severity', ''),
+        'prioridad': book['prioridad'],
+        'host': alert.get('host', ''),
+        'timestamp': alert.get('timestamp', ''),
+        'contencion': list(book['contencion']),
+        'seguimiento': list(book['seguimiento']),
+        'nota': BANNER,
+    }
+
+
+def response_markdown(alerts):
+    """Genera un plan de respuesta en Markdown para un conjunto de alertas."""
+    order = {'ALTA': 0, 'MEDIA': 1}
+    alerts = sorted(alerts, key=lambda a: (order.get(a.get('severity'), 9), a.get('timestamp', '')))
+    now = datetime.now(timezone.utc).isoformat(timespec='seconds')
+    out = ['# Plan de respuesta sugerido — VIGÍA-SOC',
+           '',
+           f'> {BANNER}',
+           '',
+           f'Generado: {now}  ·  Alertas: {len(alerts)}', '']
+    for i, a in enumerate(alerts, 1):
+        plan = build_plan(a)
+        out.append(f'## {i}. {plan["rule_id"]} · {plan["title"]} '
+                   f'({plan["severity"]}, prioridad {plan["prioridad"]})')
+        out.append(f'- Fase: {plan["phase"]} {plan["phase_name"]}  ·  Host: {plan["host"]}  ·  {plan["timestamp"]}')
+        out.append('')
+        out.append('**Contención sugerida (requiere aprobación, reversible):**')
+        out += [f'{j}. {s}' for j, s in enumerate(plan['contencion'], 1)] or ['_Sin pasos definidos._']
+        out.append('')
+        out.append('**Seguimiento / erradicación:**')
+        out += [f'- {s}' for s in plan['seguimiento']] or ['_Sin pasos definidos._']
+        out.append('')
+    out.append('---')
+    out.append('VIGÍA-SOC no ejecuta estas acciones. Son recomendaciones para un analista; '
+               'la decisión y la aplicación son humanas y deben poder revertirse.')
+    return '\n'.join(out)
+
+
+def export_plan(alerts, path):
+    p = Path(path)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(response_markdown(alerts), encoding='utf-8')
+    return len(alerts)
