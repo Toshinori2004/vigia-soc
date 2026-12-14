@@ -15,6 +15,7 @@ from .static_analysis import analyze_artifact, artifact_event
 from .response import export_plan
 from .server import serve
 from . import sensors
+from . import notify
 
 DEFAULT_DB = Path('data/vigia.db')
 
@@ -23,7 +24,7 @@ def ingestion(conn, events):
     new_alerts = store_alerts(conn, detect(read_events(conn)))
     return created, new_alerts
 
-def _vigilar(db_path, intervalo, conocidos, panel, host, port, veces, barrido=True):
+def _vigilar(db_path, intervalo, conocidos, panel, host, port, veces, barrido=True, avisos=None):
     """Bucle de vigilancia: revisa red y puertos cada 'intervalo' segundos,
     guarda, reevalúa reglas y avisa en lenguaje claro de lo NUEVO."""
     import threading, time, webbrowser
@@ -54,6 +55,8 @@ def _vigilar(db_path, intervalo, conocidos, panel, host, port, veces, barrido=Tr
                     vistos.add(a['id'])
                     marca = '  [!] ' if a['severity'] == 'ALTA' else '   -  '
                     print(f'{marca}{a["title"]}: {a["summary"]}')
+                    if avisos:
+                        notify.enviar(a, avisos)
             rondas += 1
             if veces and rondas >= veces:
                 break
@@ -113,6 +116,9 @@ def main(argv=None):
     vig.add_argument('--port', type=int, default=8765)
     vig.add_argument('--veces', type=int, default=0, help='número de revisiones (0 = sin fin)')
     vig.add_argument('--sin-barrido', action='store_true', help='no recorrer la red para descubrir equipos')
+    vig.add_argument('--sin-avisos', action='store_true', help='no mostrar notificaciones de escritorio')
+    vig.add_argument('--webhook', default='', help='URL para recibir avisos también fuera de casa (p. ej. https://ntfy.sh/mi-tema)')
+    vig.add_argument('--avisar-todo', action='store_true', help='avisar también de alertas MEDIA (no solo ALTA)')
     apr = sub.add_parser('aprender', help='Marca todo lo que hay ahora en tu red/equipo como "normal" (deja de avisar de ello)')
     apr.add_argument('--conocidos', default=CONOCIDOS)
     args = parser.parse_args(argv)
@@ -130,8 +136,15 @@ def main(argv=None):
             print('Listo: ya aprendí qué es lo normal en tu red y tu equipo. ' + resumen)
             return 0
         if args.command == 'vigilar':
+            avisos = notify.cargar_config()
+            if args.sin_avisos:
+                avisos['escritorio'] = False
+            if args.webhook:
+                avisos['webhook_url'] = args.webhook
+            if args.avisar_todo:
+                avisos['min_severidad'] = 'MEDIA'
             _vigilar(args.db, args.intervalo, args.conocidos, args.panel,
-                     '127.0.0.1', args.port, args.veces, not args.sin_barrido)
+                     '127.0.0.1', args.port, args.veces, not args.sin_barrido, avisos)
             return 0
         with connect(args.db) as db:
             if args.command == 'demo':

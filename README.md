@@ -8,7 +8,7 @@
 [![Python](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/)
 [![Dependencias](https://img.shields.io/badge/dependencias-0-success.svg)](#por-qué-sin-dependencias)
 [![Plataformas](https://img.shields.io/badge/plataformas-Windows%20%7C%20Linux%20%7C%20Docker-lightgrey.svg)](#inicio-rápido)
-[![Estado](https://img.shields.io/badge/estado-beta%20(v0.2.0)-orange.svg)](CHANGELOG.md)
+[![Estado](https://img.shields.io/badge/estado-beta%20(v0.3.0)-orange.svg)](CHANGELOG.md)
 <!-- Tras publicar, reemplaza Toshinori2004 por tu usuario/organización de GitHub: -->
 <!-- [![CI](https://github.com/Toshinori2004/vigia-soc/actions/workflows/ci.yml/badge.svg)](https://github.com/Toshinori2004/vigia-soc/actions) -->
 
@@ -63,10 +63,11 @@ VIGÍA-SOC nace como proyecto educativo y crece como herramienta de cibersegurid
 - 🛰️ **Radar de red**: descubre los dispositivos de tu red local (IP + MAC + nombre) y **avisa cuando aparece uno nuevo o desconocido** (posible intruso en tu WiFi).
 - 🔌 **Vigilancia de puertos y conexiones**: detecta **servicios sensibles expuestos** (Telnet, FTP, SMB, RDP…), **conexiones entrantes** desde otras máquinas y **puertos nuevos** a la escucha.
 - 👁️ **Modo de vigilancia continua** (`vigilar`): revisa tu red y tu equipo cada cierto tiempo y te avisa en vivo; opcionalmente abre el panel.
+- 🔔 **Notificaciones** aunque el panel esté cerrado: aviso de **escritorio** (local) y **webhook opcional** (p. ej. [ntfy.sh](https://ntfy.sh) para que te llegue al **celular**, también fuera de casa).
 - 🖥️ **Panel web local** (`127.0.0.1`) de solo lectura: métricas, mapa de fases, severidad, **dispositivos de tu red**, **puertos de tu equipo** y consola de alertas con trazabilidad.
 - 🛡️ **Contención manual** de procesos (*human-in-the-loop*): selección + confirmación, con PIDs del sistema protegidos.
 - 🔬 **Análisis estático** de artefactos codificados (Base64/XOR/hex, entropía, **AST** sin `exec`/`eval`, extracción de IOC).
-- 🧪 **33 pruebas** automáticas (unittest) que corren igual en **Windows, Linux y Docker**.
+- 🧪 **41 pruebas** automáticas (unittest) que corren igual en **Windows, Linux y Docker**.
 - 🐳 **Reproducible con Docker**; imagen pequeña y determinista.
 - 📦 **Cero dependencias de terceros** — solo la biblioteca estándar de Python.
 
@@ -122,7 +123,7 @@ python -m vigia_soc <comando> [--db data/vigia.db]
 |---|---|
 | `demo` | Inserta telemetría sintética y genera alertas (idempotente). |
 | `escanear` | Una **foto** de tu equipo y tu red: dispositivos, puertos y procesos. |
-| `vigilar [--panel] [--intervalo 60]` | **Vigilancia continua** de tu red y tus puertos; avisa en vivo. |
+| `vigilar [--panel] [--intervalo 60] [--webhook URL]` | **Vigilancia continua** de tu red y tus puertos; **avisa** en escritorio (y al celular con `--webhook`). |
 | `aprender` | Marca lo actual (dispositivos y puertos) como **normal** para dejar de avisar de ello. |
 | `ingest <archivo.jsonl>` | Importa eventos recolectados (con autorización). |
 | `analyze` | Reevalúa las reglas sobre la base existente. |
@@ -175,7 +176,7 @@ El operador selecciona el proceso y confirma; la función de contención protege
 python -m unittest discover -s tests -v
 ```
 
-33 pruebas cubren normalización, detección regla por regla, los sensores de red y puertos (análisis de `arp`, `netstat` y `/proc/net/tcp`), cabeceras de seguridad del panel y la contención (con un proceso "canario" que se crea y se finaliza dentro de la propia prueba).
+41 pruebas cubren normalización, detección regla por regla, los sensores de red y puertos, los avisos (escritorio y webhook) (análisis de `arp`, `netstat` y `/proc/net/tcp`), cabeceras de seguridad del panel y la contención (con un proceso "canario" que se crea y se finaliza dentro de la propia prueba).
 
 <div align="center"><img src="docs/img/pruebas-kali.png" width="640"></div>
 
@@ -196,6 +197,7 @@ VIGÍA-SOC crece por fases, a la vista de la comunidad. Próximos objetivos (no 
 - [x] Modo **monitoreo continuo** (`vigilar`), no solo recolección puntual.
 - [x] **Radar de red** y **vigilancia de puertos/conexiones** (v0.2).
 - [x] Recolector nativo de procesos para **Linux**.
+- [x] **Notificaciones** (escritorio y webhook/ntfy) con el panel cerrado (v0.3).
 - [ ] Mapeo a **MITRE ATT&CK** además de la Cyber Kill Chain.
 - [ ] Reglas en formato **declarativo** (estilo Sigma) y más reglas.
 - [ ] Ingesta de **syslog**; etiquetas de fabricante (OUI) para los dispositivos.

@@ -9,6 +9,26 @@ y el proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es/)
 
 - (añade aquí tus cambios en curso)
 
+## [0.3.0] - 2026-12-14
+
+### Añadido
+
+- **Notificaciones** cuando salta una alerta, aunque el panel esté cerrado:
+  - **Escritorio** (local y privado): aviso en la pantalla del equipo
+    (Windows, Linux con `notify-send`, macOS con `osascript`).
+  - **Webhook opcional** (`--webhook URL` o `data/notificaciones.json`): envía el
+    aviso a una URL que **tú** eliges —por ejemplo un tema de **ntfy.sh** para
+    recibirlo en el **celular**, o Telegram/Discord/Slack—. Apagado por defecto.
+  - Opciones de `vigilar`: `--sin-avisos`, `--webhook`, `--avisar-todo`.
+  - Archivo de ejemplo `notificaciones.ejemplo.json`.
+- 8 pruebas nuevas (total **41**).
+
+### Privacidad
+
+- El aviso de escritorio es local. El webhook **solo** envía datos si tú pones
+  una URL; en ese caso, el título y el resumen del aviso (que puede incluir
+  IP/MAC) viajan al servicio que tú escogiste.
+
 ## [0.2.0] - 2026-12-14
 
 Salto "SOC de casa": vigilancia de red y equipo, pensada para el usuario final.
@@ -65,6 +85,7 @@ Primera publicación abierta de VIGÍA-SOC.
 - Escucha solo en `127.0.0.1`; Content-Security-Policy estricta; valores del panel insertados como texto.
 - El análisis de artefactos nunca ejecuta el contenido; sin dependencias de terceros.
 
-[Unreleased]: https://github.com/Toshinori2004/vigia-soc/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/Toshinori2004/vigia-soc/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/Toshinori2004/vigia-soc/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/Toshinori2004/vigia-soc/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/Toshinori2004/vigia-soc/releases/tag/v0.1.0

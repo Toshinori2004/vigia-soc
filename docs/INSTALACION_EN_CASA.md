@@ -60,6 +60,34 @@ python3 -m vigia_soc demo         # datos de ejemplo
 
 ---
 
+## Recibir avisos (también en el celular)
+
+En **vigilancia en vivo**, VIGÍA-SOC te muestra un **aviso en tu pantalla**
+cuando pasa algo importante, aunque tengas el panel cerrado. No hay que
+configurar nada.
+
+¿Quieres que también te **llegue al celular**, incluso fuera de casa? Usa un
+"webhook" gratuito con la app **ntfy**:
+
+1. Instala la app **ntfy** en tu celular (Android/iPhone) y **suscríbete** a un
+   tema con un nombre difícil de adivinar, por ejemplo `vigia-casa-8821`.
+2. En tu computadora, inicia la vigilancia así:
+
+   ```bash
+   python3 -m vigia_soc vigilar --panel --webhook https://ntfy.sh/vigia-casa-8821
+   ```
+
+   (En Windows, `py -3` en lugar de `python3`.) Cuando salte una alerta, te
+   llegará una notificación al celular.
+
+> Privacidad: el aviso de pantalla es **local**. El del celular solo se envía si
+> tú pones la dirección; en ese caso el texto del aviso (que puede incluir una IP
+> o MAC) viaja a ese servicio que **tú** elegiste. Elige un nombre de tema
+> privado. También puedes guardar la configuración en `data/notificaciones.json`
+> (copia el archivo `notificaciones.ejemplo.json`).
+
+---
+
 ## Preguntas rápidas
 
 **¿Es seguro?** Sí. Solo *lee* el estado de tu propio equipo y de tu red; no envía
