@@ -23,7 +23,9 @@ RULES = {
  'R12': (1, 'MEDIA', 'Dispositivo nuevo o desconocido en tu red', 'Identificar el equipo por su IP/MAC; si no es tuyo, cambiar la clave del WiFi y bloquearlo en el router.'),
  'R13': (6, 'ALTA', 'Servicio sensible expuesto a tu red', 'Cerrar o restringir el servicio si no lo usas; limitarlo a este equipo (localhost) o protegerlo con el firewall.'),
  'R14': (7, 'ALTA', 'Alguien conectado a un puerto de tu equipo', 'Confirmar si la conexión es tuya; si no, cerrar el servicio y revisar el programa que la atiende.'),
- 'R15': (5, 'MEDIA', 'Puerto nuevo a la escucha en tu equipo', 'Verificar qué programa abrió el puerto; si es desconocido, investigar el proceso responsable.')
+ 'R15': (5, 'MEDIA', 'Puerto nuevo a la escucha en tu equipo', 'Verificar qué programa abrió el puerto; si es desconocido, investigar el proceso responsable.'),
+ 'R16': (1, 'MEDIA', 'Un dispositivo conocido se reconectó a tu red', 'Confirmar que el equipo que volvió es tuyo; si no lo reconoces, bloquéalo en el router.'),
+ 'R17': (1, 'MEDIA', 'Un dispositivo conocido se desconectó de tu red', 'Normal si apagaste el equipo; si no esperabas que se fuera, revisa qué pasó.')
 }
 
 def alert(rule, evidence, summary, key=None):
@@ -78,10 +80,17 @@ def detect(events):
             result.append(alert('R10', [e], f'Transferencia saliente de {e["bytes_out"]:,} bytes desde {e["host"]} hacia {e["dst_ip"] or "destino no registrado"}.'))
         if e['kind'] == 'encoded_payload' and (e['details'].get('exec_token') is True or e['details'].get('pyarmor') is True):
             result.append(alert('R11', [e], f'Artefacto {e["attachment"] or "sin nombre"!r} en {e["host"]}: {e["details"].get("capas", 0)} capa(s) de codificación revertidas por análisis estático; indicio de ejecución={e["details"].get("exec_token")}, PyArmor={e["details"].get("pyarmor")}. El contenido NO se ejecutó.'))
-        if e['kind'] == 'net_device' and e['details'].get('nuevo') is True:
+        if e['kind'] == 'net_device':
             d = e['details']
             etiqueta = f' — {d.get("etiqueta")}' if d.get('etiqueta') else ''
-            result.append(alert('R12', [e], f'Apareció un dispositivo nuevo o desconocido en tu red: MAC {d.get("mac")} con IP {e["src_ip"]}{etiqueta}. Si no lo reconoces, podría ser alguien conectado a tu WiFi sin permiso.'))
+            fab = d.get('fabricante') or ''
+            fabr = f' [{fab}]' if fab and fab != 'Desconocido' else ''
+            if d.get('nuevo') is True:
+                result.append(alert('R12', [e], f'Apareció un dispositivo nuevo o desconocido en tu red: MAC {d.get("mac")}{fabr} con IP {e["src_ip"]}{etiqueta}. Si no lo reconoces, podría ser alguien conectado a tu WiFi sin permiso.'))
+            elif d.get('estado') == 'reconectado':
+                result.append(alert('R16', [e], f'Un equipo conocido volvió a conectarse a tu red: MAC {d.get("mac")}{fabr} con IP {e["src_ip"]}{etiqueta}.', key=f'R16|{e["host"]}|{d.get("mac")}|{e["timestamp"]}'))
+            elif d.get('estado') == 'desconectado':
+                result.append(alert('R17', [e], f'Un equipo conocido se desconectó de tu red: MAC {d.get("mac")}{fabr}{etiqueta} (última vez visto: {d.get("ultima_vez", "?")}).', key=f'R17|{e["host"]}|{d.get("mac")}|{e["timestamp"]}'))
         if e['kind'] == 'port_listening':
             d = e['details']
             serv = d.get('servicio') or ''

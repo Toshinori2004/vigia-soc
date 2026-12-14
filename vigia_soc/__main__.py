@@ -45,6 +45,7 @@ def _vigilar(db_path, intervalo, conocidos, panel, host, port, veces, barrido=Tr
     try:
         while True:
             eventos, resumen = sensors.tomar_foto(conocidos, barrido=barrido)
+            eventos += sensors.leer_accesos()        # accesos en vivo (fuerza bruta)
             with connect(db_path) as db:
                 store_events(db, eventos)
                 alertas = detect(read_events(db))
@@ -164,6 +165,7 @@ def main(argv=None):
                 eventos, resumen = sensors.tomar_foto(args.conocidos, barrido=not args.sin_barrido)
                 if not args.sin_procesos:
                     eventos += sensors.leer_procesos()
+                eventos += sensors.leer_accesos()        # accesos en vivo (fuerza bruta)
                 print(resumen)
                 e, a = ingestion(db, eventos)
             elif args.command == 'analyze':

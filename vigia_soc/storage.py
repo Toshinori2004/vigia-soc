@@ -65,6 +65,9 @@ def read_events_table(conn, limit=600):
         rec['etiqueta'] = det.get('etiqueta', '')
         rec['nuevo'] = bool(det.get('nuevo', False))
         rec['expuesto'] = bool(det.get('expuesto', False))
+        rec['fabricante'] = det.get('fabricante', '')
+        rec['estado'] = det.get('estado', '')
+        rec['ultima_vez'] = det.get('ultima_vez', '')
         out.append(rec)
     return out
 

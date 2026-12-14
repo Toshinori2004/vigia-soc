@@ -33,7 +33,7 @@ function renderKinds(data){const box=make('div');let max=Math.max(1,...data.stat
 const SOURCE_FMT={linux:'Linux',windows:'Windows',network:'Red',email:'Correo',fim:'Integridad',lab:'Laboratorio'};
 const base=s=>s?String(s).split(/[\\/]/).pop():'';
 function eventDetail(e){
- if(e.kind==='net_device')return 'MAC '+(e.mac||'?')+' · IP '+(e.src_ip||'?')+(e.etiqueta?' · '+e.etiqueta:'')+(e.nuevo?' · NUEVO':'');
+ if(e.kind==='net_device')return 'MAC '+(e.mac||'?')+' · IP '+(e.src_ip||'?')+(e.fabricante?' · '+e.fabricante:'')+(e.etiqueta?' · '+e.etiqueta:'')+(e.estado&&e.estado!=='presente'?' · '+e.estado.toUpperCase():(e.nuevo?' · NUEVO':''));
  if(e.kind==='port_listening')return 'Puerto '+e.dst_port+(e.servicio?' · '+e.servicio:'')+(e.expuesto?' · expuesto a la red':' · solo este equipo')+(e.nuevo?' · NUEVO':'');
  if(e.kind==='inbound_connection')return 'Entrante desde '+(e.src_ip||'?')+' al puerto '+e.dst_port+(e.servicio?' ('+e.servicio+')':'');
  const p=[];
@@ -67,9 +67,11 @@ function renderDevices(data){
  const body=$('devices');if(!body)return;const evs=(data.events||[]).filter(e=>e.kind==='net_device');
  const latest=new Map();for(const e of evs){const k=e.mac||e.src_ip;if(k&&!latest.has(k))latest.set(k,e);}
  const list=[...latest.values()];body.replaceChildren();
- for(const e of list){const tr=make('tr');const est=make('td');est.append(make('span','severity-badge '+(e.nuevo?'ALTA':''),e.nuevo?'NUEVO':'conocido'));
-  tr.append(est,make('td','',e.src_ip||'—'),make('td','mono',e.mac||'—'),make('td','',e.etiqueta||'—'));body.append(tr);}
- if(!list.length){let tr=make('tr'),td=make('td','','Aún sin datos: ejecuta "Analizar ahora" o un escaneo de red.');td.colSpan=4;tr.append(td);body.append(tr);}
+ for(const e of list){const tr=make('tr');let txt='conocido',cls='';
+  if(e.nuevo){txt='NUEVO';cls='ALTA';}else if(e.estado==='desconectado'){txt='desconectado';cls='MEDIA';}else if(e.estado==='reconectado'){txt='reconectado';cls='MEDIA';}
+  const est=make('td');est.append(make('span','severity-badge '+cls,txt));
+  tr.append(est,make('td','',e.src_ip||'—'),make('td','mono',e.mac||'—'),make('td','',e.fabricante||'—'),make('td','',e.etiqueta||'—'));body.append(tr);}
+ if(!list.length){let tr=make('tr'),td=make('td','','Aún sin datos: ejecuta "Analizar ahora" o un escaneo de red.');td.colSpan=5;tr.append(td);body.append(tr);}
  const nuevos=list.filter(e=>e.nuevo).length;
  $('footerDevices').textContent=list.length+' dispositivo(s) en tu red'+(nuevos?' · '+nuevos+' NUEVO(s) sin reconocer':(list.length?' · todos conocidos':''))+'.';
 }

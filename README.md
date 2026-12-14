@@ -8,7 +8,7 @@
 [![Python](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/)
 [![Dependencias](https://img.shields.io/badge/dependencias-0-success.svg)](#por-qué-sin-dependencias)
 [![Plataformas](https://img.shields.io/badge/plataformas-Windows%20%7C%20Linux%20%7C%20Docker-lightgrey.svg)](#inicio-rápido)
-[![Estado](https://img.shields.io/badge/estado-beta%20(v0.3.0)-orange.svg)](CHANGELOG.md)
+[![Estado](https://img.shields.io/badge/estado-beta%20(v0.4.0)-orange.svg)](CHANGELOG.md)
 <!-- Tras publicar, reemplaza Toshinori2004 por tu usuario/organización de GitHub: -->
 <!-- [![CI](https://github.com/Toshinori2004/vigia-soc/actions/workflows/ci.yml/badge.svg)](https://github.com/Toshinori2004/vigia-soc/actions) -->
 
@@ -58,16 +58,18 @@ VIGÍA-SOC nace como proyecto educativo y crece como herramienta de cibersegurid
 ## Características
 
 - 🧩 **Normalización estricta** de eventos heterogéneos a un contrato único, con identificador **SHA-256** (deduplicación idempotente).
-- 🔗 **15 reglas (R01–R15)** con correlación por ventana temporal, cada una con fase, severidad, recomendación y evidencia.
+- 🔗 **17 reglas (R01–R17)** con correlación por ventana temporal, cada una con fase, severidad, recomendación y evidencia.
 - 🎯 **Mapeo a la Cyber Kill Chain** (7 fases): del reconocimiento a las acciones sobre los objetivos.
-- 🛰️ **Radar de red**: descubre los dispositivos de tu red local (IP + MAC + nombre) y **avisa cuando aparece uno nuevo o desconocido** (posible intruso en tu WiFi).
+- 🛰️ **Radar de red**: descubre los dispositivos de tu red local (IP + MAC + **fabricante**) y **avisa cuando aparece uno nuevo o desconocido** (posible intruso en tu WiFi). El fabricante sale de una **base OUI local** (offline) y detecta las MAC aleatorias de privacidad.
+- 📡 **Presencia de dispositivos**: te avisa cuando un equipo conocido se **reconecta** (R16) o se **desconecta** (R17), con la **última vez visto**.
 - 🔌 **Vigilancia de puertos y conexiones**: detecta **servicios sensibles expuestos** (Telnet, FTP, SMB, RDP…), **conexiones entrantes** desde otras máquinas y **puertos nuevos** a la escucha.
+- 🔑 **Accesos en vivo**: recolecta las autenticaciones del propio sistema (registro de Seguridad de Windows 4624/4625; `/var/log/auth.log` en Linux) para detectar **fuerza bruta** (R07/R08) sin importar logs a mano. Requiere privilegios de administrador/root; sin ellos no falla, simplemente no recolecta.
 - 👁️ **Modo de vigilancia continua** (`vigilar`): revisa tu red y tu equipo cada cierto tiempo y te avisa en vivo; opcionalmente abre el panel.
 - 🔔 **Notificaciones** aunque el panel esté cerrado: aviso de **escritorio** (local) y **webhook opcional** (p. ej. [ntfy.sh](https://ntfy.sh) para que te llegue al **celular**, también fuera de casa).
 - 🖥️ **Panel web local** (`127.0.0.1`) de solo lectura: métricas, mapa de fases, severidad, **dispositivos de tu red**, **puertos de tu equipo** y consola de alertas con trazabilidad.
 - 🛡️ **Contención manual** de procesos (*human-in-the-loop*): selección + confirmación, con PIDs del sistema protegidos.
 - 🔬 **Análisis estático** de artefactos codificados (Base64/XOR/hex, entropía, **AST** sin `exec`/`eval`, extracción de IOC).
-- 🧪 **41 pruebas** automáticas (unittest) que corren igual en **Windows, Linux y Docker**.
+- 🧪 **48 pruebas** automáticas (unittest) que corren igual en **Windows, Linux y Docker**.
 - 🐳 **Reproducible con Docker**; imagen pequeña y determinista.
 - 📦 **Cero dependencias de terceros** — solo la biblioteca estándar de Python.
 
@@ -153,6 +155,8 @@ python -m vigia_soc <comando> [--db data/vigia.db]
 | R15 | 5 · Instalación | Puerto nuevo a la escucha respecto a lo aprendido | Un programa legítimo pudo abrirlo |
 | R13 | 6 · Comando y control | Servicio sensible expuesto a la red (Telnet, FTP, SMB, RDP…) | Exponer un servicio ≠ estar comprometido |
 | R14 | 7 · Acciones s/ objetivos | Conexión entrante desde otra máquina a un servicio tuyo | Puede ser una conexión legítima |
+| R16 | 1 · Reconocimiento | Dispositivo conocido se **reconecta** a la red | Normal al encender un equipo |
+| R17 | 1 · Reconocimiento | Dispositivo conocido se **desconecta** de la red | Normal al apagar un equipo |
 
 La columna de la fase **orienta el triage**, no es una verdad forense.
 
@@ -176,7 +180,7 @@ El operador selecciona el proceso y confirma; la función de contención protege
 python -m unittest discover -s tests -v
 ```
 
-41 pruebas cubren normalización, detección regla por regla, los sensores de red y puertos, los avisos (escritorio y webhook) (análisis de `arp`, `netstat` y `/proc/net/tcp`), cabeceras de seguridad del panel y la contención (con un proceso "canario" que se crea y se finaliza dentro de la propia prueba).
+48 pruebas cubren normalización, detección regla por regla, los sensores de red y puertos, el **fabricante por MAC**, la **presencia** (reconexión/desconexión), los **accesos en vivo** (fuerza bruta), los avisos (escritorio y webhook) (análisis de `arp`, `netstat` y `/proc/net/tcp`), cabeceras de seguridad del panel y la contención (con un proceso "canario" que se crea y se finaliza dentro de la propia prueba).
 
 <div align="center"><img src="docs/img/pruebas-kali.png" width="640"></div>
 
@@ -198,7 +202,10 @@ VIGÍA-SOC crece por fases, a la vista de la comunidad. Próximos objetivos (no 
 - [x] **Radar de red** y **vigilancia de puertos/conexiones** (v0.2).
 - [x] Recolector nativo de procesos para **Linux**.
 - [x] **Notificaciones** (escritorio y webhook/ntfy) con el panel cerrado (v0.3).
+- [x] **Fabricante por MAC (OUI)** y **presencia** de dispositivos (v0.4).
+- [x] **Accesos en vivo** (fuerza bruta) en Windows y Linux (v0.4).
 - [ ] Mapeo a **MITRE ATT&CK** además de la Cyber Kill Chain.
+- [ ] Inteligencia de amenazas offline (IOCs) y recolección de persistencia en vivo.
 - [ ] Reglas en formato **declarativo** (estilo Sigma) y más reglas.
 - [ ] Ingesta de **syslog**; etiquetas de fabricante (OUI) para los dispositivos.
 - [ ] Export a **STIX** y **notificaciones** (webhook / ntfy).
