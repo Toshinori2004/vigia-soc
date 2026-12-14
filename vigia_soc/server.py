@@ -92,8 +92,8 @@ class Handler(BaseHTTPRequestHandler):
         dispositivos de la red, puertos y procesos; luego reevalúa reglas."""
         try:
             eventos, _ = sensors.tomar_foto(barrido=True)       # red + puertos (multiplataforma)
-            if os.name == 'nt':
-                eventos += sensors.leer_procesos()               # procesos de Windows
+            eventos += sensors.leer_procesos()                   # procesos (Windows y Linux)
+            eventos += sensors.leer_accesos()                    # accesos en vivo (fuerza bruta)
             with closing(connect(self.db_path)) as db:
                 created = store_events(db, eventos)
                 store_alerts(db, detect(read_events(db)))

@@ -9,6 +9,29 @@ y el proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es/)
 
 - (añade aquí tus cambios en curso)
 
+## [0.4.0] - 2026-12-14
+
+### Añadido
+
+- **Fabricante por MAC (OUI, offline):** cada dispositivo muestra su fabricante
+  probable a partir de una base local curada (`vigia_soc/oui.py`); detecta las
+  **MAC aleatorias** de privacidad. Cobertura parcial y honesta: un prefijo no
+  listado se muestra como "Desconocido", nunca inventado.
+- **Presencia de dispositivos:** avisa cuando un equipo conocido se **reconecta**
+  (R16) o se **desconecta** (R17) de tu red, recordando la **última vez visto**.
+- **Accesos en vivo (fuerza bruta sin importar logs a mano):** recolección
+  autónoma de autenticaciones — Windows (registro de Seguridad 4624/4625) y Linux
+  (`/var/log/auth.log`) — que alimenta R07/R08. Requiere privilegios de
+  administrador/root; sin ellos **no falla**, simplemente no recolecta.
+- Panel: columna **Fabricante** y estados de presencia (reconectado/desconectado).
+- 2 reglas nuevas (R16, R17) → **17 reglas**. 7 pruebas nuevas → **48 pruebas**.
+
+### Nota honesta
+
+- Los parsers (`parse_auth_log`, `parse_winevent_accesos`, `oui.fabricante`) son
+  puros y están probados; los recolectores que ejecutan comandos del sistema están
+  aislados y nunca tumban la aplicación.
+
 ## [0.3.0] - 2026-12-14
 
 ### Añadido
@@ -85,7 +108,8 @@ Primera publicación abierta de VIGÍA-SOC.
 - Escucha solo en `127.0.0.1`; Content-Security-Policy estricta; valores del panel insertados como texto.
 - El análisis de artefactos nunca ejecuta el contenido; sin dependencias de terceros.
 
-[Unreleased]: https://github.com/Toshinori2004/vigia-soc/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/Toshinori2004/vigia-soc/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/Toshinori2004/vigia-soc/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/Toshinori2004/vigia-soc/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/Toshinori2004/vigia-soc/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/Toshinori2004/vigia-soc/releases/tag/v0.1.0

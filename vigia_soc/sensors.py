@@ -16,6 +16,7 @@ import socket
 import subprocess
 
 from .model import normalize, ValidationError
+from . import oui
 
 # --- Catálogo de servicios sensibles (puerto -> nombre entendible) ----------
 # Si un equipo de casa tiene esto ABIERTO a la red, suele ser un riesgo real.
@@ -261,7 +262,8 @@ def cargar_conocidos(ruta):
     try:
         datos = json.loads(Path(ruta).read_text(encoding='utf-8'))
         return {'devices': dict(datos.get('devices', {})),
-                'ports': set(int(p) for p in datos.get('ports', []))}
+                'ports': set(int(p) for p in datos.get('ports', [])),
+                'presencia': dict(datos.get('presencia', {}))}
     except (OSError, ValueError, TypeError):
         return None
 
@@ -269,7 +271,8 @@ def cargar_conocidos(ruta):
 def guardar_conocidos(ruta, conocidos):
     Path(ruta).parent.mkdir(parents=True, exist_ok=True)
     Path(ruta).write_text(json.dumps(
-        {'devices': conocidos['devices'], 'ports': sorted(conocidos['ports'])},
+        {'devices': conocidos['devices'], 'ports': sorted(conocidos['ports']),
+         'presencia': conocidos.get('presencia', {})},
         ensure_ascii=False, indent=2), encoding='utf-8')
 
 
@@ -289,21 +292,49 @@ def tomar_foto(ruta_conocidos='data/red_conocida.json', barrido=False):
     conocidos = cargar_conocidos(ruta_conocidos)
     primera_vez = conocidos is None
     if primera_vez:
-        conocidos = {'devices': {}, 'ports': set()}
+        conocidos = {'devices': {}, 'ports': set(), 'presencia': {}}
+    presencia = conocidos.setdefault('presencia', {})
 
     eventos = []
     nuevos_disp = 0
+    reconectados = 0
+    macs_ahora = set()
     for d in dispositivos:
+        macs_ahora.add(d['mac'])
         es_nuevo = (d['mac'] not in conocidos['devices']) and not primera_vez
-        etiqueta = conocidos['devices'].get(d['mac'], d['hostname'] or '')
+        etiqueta = conocidos['devices'].get(d['mac']) or d['hostname'] or ''
+        fab = oui.fabricante(d['mac'])
+        antes = presencia.get(d['mac'])
+        estado = 'presente'
         if es_nuevo:
             nuevos_disp += 1
+        elif not primera_vez and antes is not None and antes.get('presente') is False:
+            estado = 'reconectado'
+            reconectados += 1
         eventos.append({
             'timestamp': ahora, 'kind': 'net_device', 'source': 'network', 'host': host,
             'src_ip': d['ip'],
             'details': {'mac': d['mac'], 'hostname': d['hostname'][:60],
-                        'etiqueta': etiqueta[:60], 'nuevo': bool(es_nuevo)},
+                        'etiqueta': etiqueta[:60], 'fabricante': fab,
+                        'nuevo': bool(es_nuevo), 'estado': estado, 'ultima_vez': ahora},
         })
+        presencia[d['mac']] = {'ultima_vez': ahora, 'presente': True, 'ip': d['ip'],
+                               'fabricante': fab, 'etiqueta': etiqueta[:60]}
+
+    # Presencia: equipos conocidos que estaban y ya NO aparecen = se desconectaron.
+    desconectados = 0
+    if not primera_vez:
+        for mac, info in list(presencia.items()):
+            if mac not in macs_ahora and info.get('presente') is True:
+                desconectados += 1
+                info['presente'] = False
+                eventos.append({
+                    'timestamp': ahora, 'kind': 'net_device', 'source': 'network', 'host': host,
+                    'src_ip': info.get('ip', '') or '0.0.0.0',
+                    'details': {'mac': mac, 'hostname': '', 'etiqueta': info.get('etiqueta', ''),
+                                'fabricante': info.get('fabricante', ''), 'nuevo': False,
+                                'estado': 'desconectado', 'ultima_vez': info.get('ultima_vez', ahora)},
+                })
 
     nuevos_puerto = 0
     for p in puertos:
@@ -416,6 +447,123 @@ def _procesos_windows():
     except OSError:
         return []
     return eventos
+
+
+# --- Accesos (autenticación) en vivo: alimenta R07/R08 sin importar logs ----
+# Lee los registros de acceso del propio sistema. En Linux suele requerir leer
+# /var/log/auth.log (permiso de root); en Windows, el registro de Seguridad
+# (requiere privilegios de administrador). Si no hay permiso, no falla: devuelve
+# vacío. Los parsers son puros y se prueban por separado.
+_RE_FALLO = re.compile(r'Failed password for (?:invalid user )?(\S+) from (\d{1,3}(?:\.\d{1,3}){3})')
+_RE_OK = re.compile(r'Accepted \S+ for (\S+) from (\d{1,3}(?:\.\d{1,3}){3})')
+_RE_ISO = re.compile(r'(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2}:\d{2})')
+
+
+def _ts_syslog(linea, anio):
+    """Convierte la fecha de una línea de syslog a ISO. Formato 'Mon DD HH:MM:SS'
+    (sin año) o un ISO al inicio (journalctl). Si no se puede, usa la hora actual."""
+    m = _RE_ISO.match(linea.strip())
+    if m:
+        return f'{m.group(1)}T{m.group(2)}+00:00'
+    try:
+        d = datetime.strptime(f'{anio} {linea[:15]}', '%Y %b %d %H:%M:%S')
+        return d.replace(tzinfo=timezone.utc).isoformat()
+    except ValueError:
+        return datetime.now(timezone.utc).isoformat(timespec='seconds')
+
+
+def parse_auth_log(text, anio=None):
+    """Analiza /var/log/auth.log (Linux) → accesos fallidos y correctos de SSH."""
+    anio = anio or datetime.now().year
+    salida = []
+    for linea in (text or '').splitlines():
+        m = _RE_FALLO.search(linea)
+        kind = 'auth_failure'
+        if not m:
+            m = _RE_OK.search(linea)
+            kind = 'auth_success'
+        if not m:
+            continue
+        salida.append({'timestamp': _ts_syslog(linea, anio), 'kind': kind,
+                       'user': m.group(1)[:60], 'src_ip': m.group(2)})
+    return salida
+
+
+def parse_winevent_accesos(text):
+    """Analiza las líneas JSON del registro de Seguridad de Windows (4624/4625).
+
+    4625 = acceso fallido; 4624 = acceso correcto (solo tipo 3=red y 10=RDP, que
+    son los que vienen de otra máquina). Ignora loopback y direcciones vacías.
+    """
+    salida = []
+    for linea in (text or '').splitlines():
+        linea = linea.strip()
+        if not linea.startswith('{'):
+            continue
+        try:
+            o = json.loads(linea)
+        except ValueError:
+            continue
+        ip = (o.get('Ip') or '').strip()
+        if ip in ('', '-', '::1') or ip.startswith('127.'):
+            continue
+        idn = str(o.get('Id', ''))
+        if idn == '4625':
+            kind = 'auth_failure'
+        elif idn == '4624':
+            if str(o.get('Type', '')) not in ('3', '10'):
+                continue
+            kind = 'auth_success'
+        else:
+            continue
+        ts = (o.get('Time') or '').strip() or datetime.now(timezone.utc).isoformat(timespec='seconds')
+        salida.append({'timestamp': ts, 'kind': kind,
+                       'user': (o.get('User') or '')[:60], 'src_ip': ip})
+    return salida
+
+
+def _norm_accesos(crudos, source, host):
+    eventos = []
+    for c in crudos:
+        try:
+            eventos.append(normalize({
+                'timestamp': c['timestamp'], 'kind': c['kind'], 'source': source,
+                'host': host, 'user': c.get('user', ''), 'src_ip': c.get('src_ip', ''),
+                'details': {'acceso_en_vivo': True}}))
+        except ValidationError:
+            continue
+    return eventos
+
+
+def leer_accesos():
+    """Foto de los accesos recientes como eventos auth_failure/auth_success."""
+    return _accesos_windows() if _es_windows() else _accesos_linux()
+
+
+def _accesos_linux():
+    host = socket.gethostname() or 'EQUIPO'
+    crudos = []
+    for ruta in ('/var/log/auth.log', '/var/log/secure'):
+        try:
+            lineas = Path(ruta).read_text(errors='replace').splitlines()[-3000:]
+        except OSError:
+            continue
+        crudos += parse_auth_log('\n'.join(lineas))
+    return _norm_accesos(crudos, 'linux', host)
+
+
+def _accesos_windows():
+    host = socket.gethostname() or 'EQUIPO'
+    ps = (
+        "$ev=Get-WinEvent -FilterHashtable @{LogName='Security';Id=4624,4625} "
+        "-MaxEvents 300 -ErrorAction SilentlyContinue;"
+        "foreach($e in $ev){$x=[xml]$e.ToXml();$d=@{};"
+        "foreach($n in $x.Event.EventData.Data){$d[$n.Name]=$n.'#text'};"
+        "[pscustomobject]@{Id=$e.Id;Time=$e.TimeCreated.ToString('o');"
+        "Ip=$d['IpAddress'];User=$d['TargetUserName'];Type=$d['LogonType']}|ConvertTo-Json -Compress}"
+    )
+    salida = _ejecutar(['powershell', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', ps], timeout=30)
+    return _norm_accesos(parse_winevent_accesos(salida), 'windows', host)
 
 
 def _resumen_claro(primera_vez, n_disp, n_puertos, n_entr, nuevos_disp, nuevos_puerto):
