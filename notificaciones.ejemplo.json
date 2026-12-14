@@ -1,0 +1,6 @@
+{
+  "_comentario": "Copia este archivo a data/notificaciones.json y ajústalo. 'escritorio' muestra avisos en tu pantalla. 'webhook_url' (opcional) envía el aviso a una URL que TÚ eliges, por ejemplo un tema de ntfy.sh para recibirlo en el celular. 'min_severidad' puede ser ALTA o MEDIA.",
+  "escritorio": true,
+  "webhook_url": "",
+  "min_severidad": "ALTA"
+}
