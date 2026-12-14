@@ -5,6 +5,7 @@ from datetime import timedelta
 from hashlib import sha256
 import json
 from .model import parse_time
+from . import ioc as _ioc
 
 PHASES = ('Reconocimiento', 'Armamento', 'Entrega', 'Explotación',
           'Instalación', 'Comando y control', 'Acciones sobre objetivos')
@@ -25,7 +26,10 @@ RULES = {
  'R14': (7, 'ALTA', 'Alguien conectado a un puerto de tu equipo', 'Confirmar si la conexión es tuya; si no, cerrar el servicio y revisar el programa que la atiende.'),
  'R15': (5, 'MEDIA', 'Puerto nuevo a la escucha en tu equipo', 'Verificar qué programa abrió el puerto; si es desconocido, investigar el proceso responsable.'),
  'R16': (1, 'MEDIA', 'Un dispositivo conocido se reconectó a tu red', 'Confirmar que el equipo que volvió es tuyo; si no lo reconoces, bloquéalo en el router.'),
- 'R17': (1, 'MEDIA', 'Un dispositivo conocido se desconectó de tu red', 'Normal si apagaste el equipo; si no esperabas que se fuera, revisa qué pasó.')
+ 'R17': (1, 'MEDIA', 'Un dispositivo conocido se desconectó de tu red', 'Normal si apagaste el equipo; si no esperabas que se fuera, revisa qué pasó.'),
+ 'R18': (6, 'ALTA', 'Conexión con una IP de amenaza conocida (IOC)', 'Bloquear esa IP en el firewall/router e investigar el proceso que la contactó; un IOC es un fuerte indicio, confírmalo.'),
+ 'R19': (5, 'ALTA', 'Archivo que coincide con un indicador de amenaza (IOC)', 'Aislar el archivo (no ejecutarlo), analizarlo en entorno seguro y revisar cómo llegó.'),
+ 'R20': (5, 'ALTA', 'Nuevo mecanismo de persistencia en tu equipo', 'Verificar quién creó esta tarea/servicio/arranque automático; si no lo reconoces, es señal de persistencia de malware.')
 }
 
 def alert(rule, evidence, summary, key=None):
@@ -56,7 +60,9 @@ def windows(events, kind, group_keys, minutes, minimum, predicate=lambda e: True
                 yield key, selected
                 last_alert_end = right
 
-def detect(events):
+def detect(events, iocs=None):
+    if iocs is None:
+        iocs = _ioc.cargar()
     events = sorted(events, key=lambda e: (e['timestamp'], e['id']))
     result = []
     for (host, ip), items in windows(events, 'port_probe', ('host','src_ip'), 5, 6,
@@ -103,6 +109,17 @@ def detect(events):
             serv = e['details'].get('servicio') or ''
             extra = f' ({serv})' if serv else ''
             result.append(alert('R14', [e], f'Alguien desde {e["src_ip"]} está conectado al puerto {e["dst_port"]}{extra} de tu equipo. Verifica si esa conexión es tuya; si no, ciérrala.', key=f'R14|{e["host"]}|{e["src_ip"]}|{e["dst_port"]}'))
+        # Inteligencia de amenazas (IOC): IP o hash "malo conocido" en cualquier evento.
+        mala_ip = next((ip for ip in _ioc.ips_de_evento(e) if ip in iocs['ips']), None)
+        if mala_ip:
+            result.append(alert('R18', [e], f'Un evento en {e["host"]} está relacionado con la IP {mala_ip}, marcada como amenaza conocida (IOC).', key=f'R18|{e["host"]}|{mala_ip}'))
+        h = _ioc.hash_de_evento(e)
+        if h and h in iocs['hashes']:
+            result.append(alert('R19', [e], f'Un archivo o artefacto en {e["host"]} coincide con un indicador de amenaza conocido (hash {h[:16]}…).', key=f'R19|{e["host"]}|{h}'))
+        # Persistencia nueva: tarea programada, servicio, cron o arranque automático.
+        if e['kind'] == 'persistence' and e['details'].get('nuevo') is True:
+            d = e['details']
+            result.append(alert('R20', [e], f'Apareció un mecanismo de persistencia nuevo en {e["host"]}: {d.get("tipo", "?")} «{d.get("nombre", "?")}» → {d.get("comando", "")[:120]}. Verifica si lo creaste tú.', key=f'R20|{e["host"]}|{d.get("tipo")}|{d.get("nombre")}'))
     for (host, ip), items in windows(events, 'auth_failure', ('host','src_ip'), 10, 5,
                                     lambda e: bool(e['src_ip'])):
         result.append(alert('R07', items, f'Cinco o más fallos de autenticación desde {ip} en {host} (10 minutos).'))

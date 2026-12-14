@@ -9,6 +9,29 @@ y el proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es/)
 
 - (añade aquí tus cambios en curso)
 
+## [0.5.0] - 2026-12-14
+
+### Añadido
+
+- **Inteligencia de amenazas offline (IOC):** compara los eventos con una lista
+  local de indicadores "malos conocidos" —IPs (R18) y hashes SHA-256 (R19)— sin
+  consultar internet. Base de ejemplo mínima (hash EICAR); añade los tuyos en
+  `data/ioc.json` (ejemplo en `ioc.ejemplo.json`) o vuelca un feed offline.
+- **Persistencia en vivo (R20):** detecta un **mecanismo de persistencia nuevo**
+  —tarea programada / clave de arranque (Run) en Windows; `crontab`, `/etc/cron.d`
+  y autostart en Linux— con el patrón "aprender y avisar": memoriza lo que hay y
+  luego solo alerta de lo nuevo. Requiere privilegios para ver todo.
+- El evento FIM (`file_change`) ahora lleva el **hash SHA-256** del archivo, para
+  poder cruzarlo con los IOC.
+- Panel: etiqueta y detalle de eventos de **persistencia**.
+- 3 reglas nuevas (R18, R19, R20) → **20 reglas**. 7 pruebas nuevas → **55**.
+
+### Nota honesta
+
+- Los IOC son tan buenos como la lista que cargues; VIGÍA-SOC no descarga feeds.
+- La persistencia se toma por **foto**: un mecanismo creado y borrado entre
+  escaneos puede no verse. Los parsers son puros y están probados.
+
 ## [0.4.0] - 2026-12-14
 
 ### Añadido
@@ -108,7 +131,8 @@ Primera publicación abierta de VIGÍA-SOC.
 - Escucha solo en `127.0.0.1`; Content-Security-Policy estricta; valores del panel insertados como texto.
 - El análisis de artefactos nunca ejecuta el contenido; sin dependencias de terceros.
 
-[Unreleased]: https://github.com/Toshinori2004/vigia-soc/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/Toshinori2004/vigia-soc/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/Toshinori2004/vigia-soc/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/Toshinori2004/vigia-soc/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/Toshinori2004/vigia-soc/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/Toshinori2004/vigia-soc/compare/v0.1.0...v0.2.0

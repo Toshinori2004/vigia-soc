@@ -566,6 +566,136 @@ def _accesos_windows():
     return _norm_accesos(parse_winevent_accesos(salida), 'windows', host)
 
 
+# --- Persistencia: tareas programadas, cron y arranque automático -----------
+# Patrón "aprender y avisar": la primera vez memoriza lo que hay (sin alarmar) y
+# luego solo avisa de un mecanismo de persistencia NUEVO (señal de malware que
+# quiere sobrevivir a reinicios). Parsers puros + recolectores aislados por SO.
+def parse_crontab(text, origen='cron de usuario'):
+    """Extrae las tareas de un crontab (crontab -l, /etc/crontab, /etc/cron.d)."""
+    items = []
+    for linea in (text or '').splitlines():
+        s = linea.strip()
+        if not s or s.startswith('#') or '=' in s.split(' ', 1)[0]:
+            continue   # comentarios y variables de entorno (p. ej. PATH=...)
+        if s.startswith('@'):
+            partes = s.split(None, 1)
+            cmd = partes[1] if len(partes) > 1 else ''
+        else:
+            campos = s.split(None, 5)
+            if len(campos) < 6:
+                continue
+            cmd = campos[5]
+        if cmd:
+            items.append({'tipo': 'cron', 'nombre': origen, 'comando': cmd[:200]})
+    return items
+
+
+def parse_autostart(text, nombre):
+    """Extrae el comando 'Exec=' de un archivo .desktop de autostart (Linux)."""
+    for linea in (text or '').splitlines():
+        s = linea.strip()
+        if s.startswith('Exec='):
+            cmd = s[5:].strip()
+            if cmd:
+                return [{'tipo': 'arranque automático', 'nombre': nombre, 'comando': cmd[:200]}]
+    return []
+
+
+def parse_persistencia_json(text):
+    """Analiza las líneas JSON de persistencia de Windows (tareas y claves Run)."""
+    items = []
+    for linea in (text or '').splitlines():
+        linea = linea.strip()
+        if not linea.startswith('{'):
+            continue
+        try:
+            o = json.loads(linea)
+        except ValueError:
+            continue
+        cmd = (o.get('Comando') or '').strip()
+        nombre = (o.get('Nombre') or '').strip()
+        if not nombre:
+            continue
+        items.append({'tipo': (o.get('Tipo') or 'persistencia').strip(),
+                      'nombre': nombre, 'comando': cmd[:200]})
+    return items
+
+
+def cargar_persistencia(ruta):
+    try:
+        return set(json.loads(Path(ruta).read_text(encoding='utf-8')).get('items', []))
+    except (OSError, ValueError, TypeError):
+        return None
+
+
+def guardar_persistencia(ruta, conocidos):
+    Path(ruta).parent.mkdir(parents=True, exist_ok=True)
+    Path(ruta).write_text(json.dumps({'items': sorted(conocidos)}, ensure_ascii=False, indent=2),
+                          encoding='utf-8')
+
+
+def _persistencia_linux():
+    items = []
+    items += parse_crontab(_ejecutar(['crontab', '-l']), 'cron de usuario')
+    try:
+        items += parse_crontab(Path('/etc/crontab').read_text(errors='replace'), '/etc/crontab')
+    except OSError:
+        pass
+    try:
+        for f in sorted(Path('/etc/cron.d').iterdir()):
+            if f.is_file():
+                items += parse_crontab(f.read_text(errors='replace'), f'/etc/cron.d/{f.name}')
+    except OSError:
+        pass
+    try:
+        auto = Path.home() / '.config' / 'autostart'
+        for f in sorted(auto.glob('*.desktop')):
+            items += parse_autostart(f.read_text(errors='replace'), f.name)
+    except OSError:
+        pass
+    return items
+
+
+def _persistencia_windows():
+    ps = (
+        "Get-ScheduledTask | ForEach-Object{$a=($_.Actions|ForEach-Object{$_.Execute}) -join ' ';"
+        "[pscustomobject]@{Tipo='tarea programada';Nombre=$_.TaskName;Comando=$a}|ConvertTo-Json -Compress};"
+        "'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run',"
+        "'HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run'|ForEach-Object{$p=$_;if(Test-Path $p){"
+        "(Get-ItemProperty $p).PSObject.Properties|Where-Object{$_.Name -notlike 'PS*'}|ForEach-Object{"
+        "[pscustomobject]@{Tipo='arranque automatico';Nombre=$_.Name;Comando=[string]$_.Value}|ConvertTo-Json -Compress}}}"
+    )
+    salida = _ejecutar(['powershell', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', ps], timeout=45)
+    return parse_persistencia_json(salida)
+
+
+def leer_persistencia(ruta='data/persistencia_conocida.json'):
+    """Foto de los mecanismos de persistencia; avisa solo de los NUEVOS."""
+    host = socket.gethostname() or 'EQUIPO'
+    ahora = datetime.now(timezone.utc).isoformat(timespec='seconds')
+    items = _persistencia_windows() if _es_windows() else _persistencia_linux()
+    conocidos = cargar_persistencia(ruta)
+    primera_vez = conocidos is None
+    if primera_vez:
+        conocidos = set()
+    eventos = []
+    for it in items:
+        ident = f"{it['tipo']}|{it['nombre']}|{it['comando']}"
+        nuevo = (ident not in conocidos) and not primera_vez
+        conocidos.add(ident)
+        try:
+            eventos.append(normalize({
+                'timestamp': ahora, 'kind': 'persistence',
+                'source': 'windows' if _es_windows() else 'linux', 'host': host,
+                'process': it['comando'][:120],
+                'details': {'tipo': it['tipo'], 'nombre': it['nombre'][:120],
+                            'comando': it['comando'][:200], 'nuevo': nuevo}}))
+        except ValidationError:
+            continue
+    guardar_persistencia(ruta, conocidos)
+    return eventos
+
+
 def _resumen_claro(primera_vez, n_disp, n_puertos, n_entr, nuevos_disp, nuevos_puerto):
     if primera_vez:
         return (f'Primer vistazo: aprendí {n_disp} dispositivo(s) en tu red y '

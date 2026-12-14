@@ -16,7 +16,7 @@ const METRIC_ICONS = [
  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l9 16H3z"/><path d="M12 10v4"/><path d="M12 16.5h.01"/></svg>',
  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8"/><path d="M12 16v4"/></svg>',
  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v5c0 4.5-3.5 7.5-8 9-4.5-1.5-8-4.5-8-9V6z"/><path d="M9 11.5l2 2 4-4"/></svg>'];
-const FORMAT = {port_probe:'Sondeo de puertos',auth_failure:'Inicio de sesión fallido',auth_success:'Inicio de sesión correcto',email_attachment:'Adjunto de correo',process_start:'Creación de proceso',scheduled_task_created:'Creación de tarea',cron_modified:'Cambio en cron',net_connection:'Conexión de red',file_change:'Cambio de archivo',bulk_write:'Escritura masiva',outbound_transfer:'Transferencia saliente',encoded_payload:'Artefacto codificado',net_device:'Dispositivo en la red',port_listening:'Puerto a la escucha',inbound_connection:'Conexión entrante'};
+const FORMAT = {port_probe:'Sondeo de puertos',auth_failure:'Inicio de sesión fallido',auth_success:'Inicio de sesión correcto',email_attachment:'Adjunto de correo',process_start:'Creación de proceso',scheduled_task_created:'Creación de tarea',cron_modified:'Cambio en cron',net_connection:'Conexión de red',file_change:'Cambio de archivo',bulk_write:'Escritura masiva',outbound_transfer:'Transferencia saliente',encoded_payload:'Artefacto codificado',net_device:'Dispositivo en la red',port_listening:'Puerto a la escucha',inbound_connection:'Conexión entrante',persistence:'Persistencia (tarea/arranque)'};
 function put(id, node) { $(id).replaceChildren(node); }
 function renderMetrics(data){
  const stats=data.stats;
@@ -34,6 +34,7 @@ const SOURCE_FMT={linux:'Linux',windows:'Windows',network:'Red',email:'Correo',f
 const base=s=>s?String(s).split(/[\\/]/).pop():'';
 function eventDetail(e){
  if(e.kind==='net_device')return 'MAC '+(e.mac||'?')+' · IP '+(e.src_ip||'?')+(e.fabricante?' · '+e.fabricante:'')+(e.etiqueta?' · '+e.etiqueta:'')+(e.estado&&e.estado!=='presente'?' · '+e.estado.toUpperCase():(e.nuevo?' · NUEVO':''));
+ if(e.kind==='persistence')return (e.tipo||'persistencia')+' · '+(e.nombre||'?')+(e.process?' → '+e.process:'')+(e.nuevo?' · NUEVO':'');
  if(e.kind==='port_listening')return 'Puerto '+e.dst_port+(e.servicio?' · '+e.servicio:'')+(e.expuesto?' · expuesto a la red':' · solo este equipo')+(e.nuevo?' · NUEVO':'');
  if(e.kind==='inbound_connection')return 'Entrante desde '+(e.src_ip||'?')+' al puerto '+e.dst_port+(e.servicio?' ('+e.servicio+')':'');
  const p=[];

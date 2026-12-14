@@ -94,6 +94,7 @@ class Handler(BaseHTTPRequestHandler):
             eventos, _ = sensors.tomar_foto(barrido=True)       # red + puertos (multiplataforma)
             eventos += sensors.leer_procesos()                   # procesos (Windows y Linux)
             eventos += sensors.leer_accesos()                    # accesos en vivo (fuerza bruta)
+            eventos += sensors.leer_persistencia()               # persistencia nueva
             with closing(connect(self.db_path)) as db:
                 created = store_events(db, eventos)
                 store_alerts(db, detect(read_events(db)))

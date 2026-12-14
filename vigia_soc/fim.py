@@ -58,5 +58,6 @@ def compare(folder, path, host='LAB-FIM'):
             change = 'modified'
         events.append(normalize({'timestamp': now, 'kind': 'file_change', 'source': 'fim',
             'host': host, 'file_path': str(Path(root) / name),
-            'details': {'integrity_changed': True, 'change_type': change}}))
+            'details': {'integrity_changed': True, 'change_type': change,
+                        'sha256': new.get(name, '')}}))
     return events

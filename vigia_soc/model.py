@@ -8,7 +8,7 @@ import json
 KINDS = frozenset({'auth_failure', 'auth_success', 'port_probe', 'email_attachment',
     'process_start', 'scheduled_task_created', 'cron_modified', 'net_connection',
     'file_change', 'bulk_write', 'outbound_transfer', 'encoded_payload',
-    'net_device', 'port_listening', 'inbound_connection'})
+    'net_device', 'port_listening', 'inbound_connection', 'persistence'})
 SOURCES = frozenset({'linux', 'windows', 'network', 'email', 'fim', 'lab'})
 
 class ValidationError(ValueError):

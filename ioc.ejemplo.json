@@ -1,0 +1,10 @@
+{
+  "_comentario": "Copia este archivo a data/ioc.json y pon aquí tus indicadores de amenaza (IOC) 'malos conocidos'. VIGÍA-SOC marcará (regla R18/R19) cualquier evento relacionado. Puedes volcar aquí un feed offline que descargues por tu cuenta; VIGÍA-SOC nunca descarga nada solo.",
+  "ips": [
+    "203.0.113.9",
+    "198.51.100.23"
+  ],
+  "hashes": [
+    "275a021bbfb6489e54d471899f7db9d1663fc695ec2fe2a2c4538aabf651fd0f"
+  ]
+}
