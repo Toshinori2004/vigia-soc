@@ -11,6 +11,7 @@ from .storage import connect, stats, read_alerts, read_events_table, store_event
 from .detection import PHASES, RULES, detect
 from .response import PLAYBOOKS
 from .actions import terminate_pid
+from . import sensors
 
 STATIC = Path(__file__).resolve().parent / 'static'
 ROOT = Path(__file__).resolve().parent.parent
@@ -87,26 +88,16 @@ class Handler(BaseHTTPRequestHandler):
         self.send_error(404, 'No encontrado')
 
     def _do_scan(self):
-        """Re-recolecta telemetría de este equipo (solo lectura del sistema) y reevalúa reglas."""
-        if os.name != 'nt':
-            return self._send_json({'ok': False, 'error': 'El re-escaneo en vivo está disponible en Windows.'}, 400)
-        script = COLLECTORS / 'windows_scan.ps1'
-        tmp = Path(tempfile.gettempdir()) / 'vigia_rescan.jsonl'
+        """Re-recolecta telemetría de este equipo (solo lectura del sistema):
+        dispositivos de la red, puertos y procesos; luego reevalúa reglas."""
         try:
-            subprocess.run(['powershell', '-NoProfile', '-ExecutionPolicy', 'Bypass',
-                            '-File', str(script), '-OutputPath', str(tmp)],
-                           check=True, capture_output=True, timeout=120)
-            events = []
-            with tmp.open('r', encoding='utf-8-sig') as fh:
-                for line in fh:
-                    if line.strip():
-                        events.append(normalize(json.loads(line)))
+            eventos, _ = sensors.tomar_foto(barrido=True)       # red + puertos (multiplataforma)
+            if os.name == 'nt':
+                eventos += sensors.leer_procesos()               # procesos de Windows
             with closing(connect(self.db_path)) as db:
-                created = store_events(db, events)
+                created = store_events(db, eventos)
                 store_alerts(db, detect(read_events(db)))
             return self._send_json({'ok': True, 'created': created})
-        except subprocess.TimeoutExpired:
-            return self._send_json({'ok': False, 'error': 'El escaneo tardó demasiado.'}, 500)
         except (OSError, ValueError, ValidationError, json.JSONDecodeError) as ex:
             return self._send_json({'ok': False, 'error': f'No se pudo escanear: {ex}'}, 500)
 
