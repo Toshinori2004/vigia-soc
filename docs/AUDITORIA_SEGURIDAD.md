@@ -10,6 +10,12 @@
 > leen el registro de Seguridad de Windows y `/var/log/auth.log`, con permisos),
 > **fabricante por MAC (OUI)** y **presencia** de dispositivos (R16/R17). Las
 > filas afectadas de la tabla de la sección 3 se marcan abajo.
+>
+> **Actualización v0.5 (misma fecha):** se añadieron los dos puntos prioritarios
+> de la sección 6: **inteligencia de amenazas offline (IOC)** —marca IPs y hashes
+> "malos conocidos" (R18/R19)— y **detección de persistencia en vivo** (R20:
+> tareas programadas, claves de arranque, cron y autostart). Quedan pendientes
+> MITRE ATT&CK, beaconing en vivo y el endurecimiento del panel/BD.
 
 ---
 

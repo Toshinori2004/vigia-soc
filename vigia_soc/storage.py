@@ -68,6 +68,8 @@ def read_events_table(conn, limit=600):
         rec['fabricante'] = det.get('fabricante', '')
         rec['estado'] = det.get('estado', '')
         rec['ultima_vez'] = det.get('ultima_vez', '')
+        rec['tipo'] = det.get('tipo', '')
+        rec['nombre'] = det.get('nombre', '')
         out.append(rec)
     return out
 
