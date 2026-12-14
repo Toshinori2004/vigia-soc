@@ -14,6 +14,7 @@ from .fim import baseline, compare
 from .static_analysis import analyze_artifact, artifact_event
 from .response import export_plan
 from .server import serve
+from . import sensors
 
 DEFAULT_DB = Path('data/vigia.db')
 
@@ -21,6 +22,44 @@ def ingestion(conn, events):
     created = store_events(conn, events)
     new_alerts = store_alerts(conn, detect(read_events(conn)))
     return created, new_alerts
+
+def _vigilar(db_path, intervalo, conocidos, panel, host, port, veces, barrido=True):
+    """Bucle de vigilancia: revisa red y puertos cada 'intervalo' segundos,
+    guarda, reevalúa reglas y avisa en lenguaje claro de lo NUEVO."""
+    import threading, time, webbrowser
+    from datetime import datetime
+    if panel:
+        threading.Thread(target=serve, args=(db_path,),
+                         kwargs={'host': host, 'port': port}, daemon=True).start()
+        url = f'http://{host}:{port}'
+        print(f'Tablero abierto: {url}')
+        try:
+            webbrowser.open(url)
+        except Exception:
+            pass
+    with connect(db_path) as db:
+        vistos = {a['id'] for a in read_alerts(db, limit=100000)}
+    print(f'Vigilancia activa: revisando cada {intervalo} s. Pulsa Ctrl+C para detener.')
+    rondas = 0
+    try:
+        while True:
+            eventos, resumen = sensors.tomar_foto(conocidos, barrido=barrido)
+            with connect(db_path) as db:
+                store_events(db, eventos)
+                alertas = detect(read_events(db))
+                store_alerts(db, alertas)
+            print(f'[{datetime.now().strftime("%H:%M:%S")}] {resumen}')
+            for a in alertas:
+                if a['id'] not in vistos:
+                    vistos.add(a['id'])
+                    marca = '  [!] ' if a['severity'] == 'ALTA' else '   -  '
+                    print(f'{marca}{a["title"]}: {a["summary"]}')
+            rondas += 1
+            if veces and rondas >= veces:
+                break
+            time.sleep(max(5, intervalo))
+    except KeyboardInterrupt:
+        print('\nVigilancia detenida. Hasta la próxima.')
 
 def load_lines(path):
     with Path(path).open('r', encoding='utf-8-sig') as stream:
@@ -62,6 +101,20 @@ def main(argv=None):
     insp.add_argument('--host', default='LAB-ANALISIS')
     resp = sub.add_parser('respond', help='Genera un plan de respuesta sugerido (remediación guiada; NO ejecuta acciones)')
     resp.add_argument('--out', type=Path, default=Path('data/plan_respuesta.md'))
+    CONOCIDOS = 'data/red_conocida.json'
+    esc = sub.add_parser('escanear', help='Toma una foto de este equipo: dispositivos de la red, puertos y procesos')
+    esc.add_argument('--conocidos', default=CONOCIDOS, help='archivo donde se recuerda lo normal de tu red/equipo')
+    esc.add_argument('--sin-procesos', action='store_true', help='solo red y puertos (más rápido)')
+    esc.add_argument('--sin-barrido', action='store_true', help='no recorrer la red para descubrir equipos (más rápido)')
+    vig = sub.add_parser('vigilar', help='Vigilancia continua: revisa tu red y tus puertos cada cierto tiempo y avisa')
+    vig.add_argument('--intervalo', type=int, default=60, help='segundos entre revisiones (por defecto 60)')
+    vig.add_argument('--conocidos', default=CONOCIDOS)
+    vig.add_argument('--panel', action='store_true', help='abre también el tablero en el navegador')
+    vig.add_argument('--port', type=int, default=8765)
+    vig.add_argument('--veces', type=int, default=0, help='número de revisiones (0 = sin fin)')
+    vig.add_argument('--sin-barrido', action='store_true', help='no recorrer la red para descubrir equipos')
+    apr = sub.add_parser('aprender', help='Marca todo lo que hay ahora en tu red/equipo como "normal" (deja de avisar de ello)')
+    apr.add_argument('--conocidos', default=CONOCIDOS)
     args = parser.parse_args(argv)
     try:
         if args.command == 'serve':
@@ -70,6 +123,15 @@ def main(argv=None):
         if args.command == 'fim-baseline':
             n = baseline(args.folder, args.baseline)
             print(f'Línea base guardada: {n} archivos. Mantenerla protegida y fuera del directorio analizado.')
+            return 0
+        if args.command == 'aprender':
+            Path(args.conocidos).unlink(missing_ok=True)
+            _, resumen = sensors.tomar_foto(args.conocidos, barrido=True)
+            print('Listo: ya aprendí qué es lo normal en tu red y tu equipo. ' + resumen)
+            return 0
+        if args.command == 'vigilar':
+            _vigilar(args.db, args.intervalo, args.conocidos, args.panel,
+                     '127.0.0.1', args.port, args.veces, not args.sin_barrido)
             return 0
         with connect(args.db) as db:
             if args.command == 'demo':
@@ -85,6 +147,12 @@ def main(argv=None):
                 report = analyze_artifact(args.file.read_bytes(), name=args.file.name, xor_key=args.xor)
                 print(json.dumps(report, ensure_ascii=False, indent=2))
                 e, a = ingestion(db, [artifact_event(report, host=args.host, source=args.source)])
+            elif args.command == 'escanear':
+                eventos, resumen = sensors.tomar_foto(args.conocidos, barrido=not args.sin_barrido)
+                if not args.sin_procesos:
+                    eventos += sensors.leer_procesos()
+                print(resumen)
+                e, a = ingestion(db, eventos)
             elif args.command == 'analyze':
                 e, a = 0, store_alerts(db, detect(read_events(db)))
             elif args.command == 'summary':

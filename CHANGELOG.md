@@ -9,6 +9,37 @@ y el proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es/)
 
 - (añade aquí tus cambios en curso)
 
+## [0.2.0] - 2026-12-14
+
+Salto "SOC de casa": vigilancia de red y equipo, pensada para el usuario final.
+
+### Añadido
+
+- **Radar de red**: descubre los dispositivos de la red local (IP + MAC + nombre)
+  y avisa cuando aparece uno nuevo o desconocido — regla **R12**. Incluye un
+  barrido ligero opcional para descubrir más equipos.
+- **Vigilancia de puertos y conexiones**: **R13** (servicio sensible expuesto:
+  Telnet, FTP, SMB, RDP…), **R14** (conexión entrante desde otra máquina) y
+  **R15** (puerto nuevo a la escucha).
+- **Modo de vigilancia continua** `vigilar` (con `--panel` abre el tablero y
+  avisa en vivo), y comandos `escanear` (una foto) y `aprender` (marcar lo
+  actual como normal).
+- **Recolector de procesos para Linux** (lee `/proc`, sin dependencias): hace la
+  recolección de procesos multiplataforma.
+- **Panel**: secciones nuevas "Dispositivos conectados a tu red" y "Puertos y
+  conexiones de tu equipo"; el botón "Analizar ahora" ahora funciona en Windows
+  y Linux e incluye red y puertos.
+- **Guía de instalación en casa** (`docs/INSTALACION_EN_CASA.md`) y lanzadores
+  (`VIGIA-SOC.bat`, `iniciar_linux.sh`) con menú en lenguaje claro.
+- 14 pruebas nuevas (total **33**), incluidas las de los analizadores de `arp`,
+  `netstat` y `/proc/net/tcp`.
+
+### Nota de alcance
+
+- VIGÍA-SOC ve la conexión, el puerto, la IP y el proceso, pero **no** el
+  contenido ni los archivos que viajan: eso exigiría capturar paquetes y
+  permisos de administrador. Detecta y avisa; no es DLP ni antivirus.
+
 ## [0.1.0] - 2026-12-14
 
 Primera publicación abierta de VIGÍA-SOC.
@@ -34,5 +65,6 @@ Primera publicación abierta de VIGÍA-SOC.
 - Escucha solo en `127.0.0.1`; Content-Security-Policy estricta; valores del panel insertados como texto.
 - El análisis de artefactos nunca ejecuta el contenido; sin dependencias de terceros.
 
-[Unreleased]: https://github.com/Toshinori2004/vigia-soc/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/Toshinori2004/vigia-soc/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/Toshinori2004/vigia-soc/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/Toshinori2004/vigia-soc/releases/tag/v0.1.0

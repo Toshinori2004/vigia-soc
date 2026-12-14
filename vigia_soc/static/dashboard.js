@@ -16,7 +16,7 @@ const METRIC_ICONS = [
  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l9 16H3z"/><path d="M12 10v4"/><path d="M12 16.5h.01"/></svg>',
  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8"/><path d="M12 16v4"/></svg>',
  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v5c0 4.5-3.5 7.5-8 9-4.5-1.5-8-4.5-8-9V6z"/><path d="M9 11.5l2 2 4-4"/></svg>'];
-const FORMAT = {port_probe:'Sondeo de puertos',auth_failure:'Inicio de sesión fallido',auth_success:'Inicio de sesión correcto',email_attachment:'Adjunto de correo',process_start:'Creación de proceso',scheduled_task_created:'Creación de tarea',cron_modified:'Cambio en cron',net_connection:'Conexión de red',file_change:'Cambio de archivo',bulk_write:'Escritura masiva',outbound_transfer:'Transferencia saliente',encoded_payload:'Artefacto codificado'};
+const FORMAT = {port_probe:'Sondeo de puertos',auth_failure:'Inicio de sesión fallido',auth_success:'Inicio de sesión correcto',email_attachment:'Adjunto de correo',process_start:'Creación de proceso',scheduled_task_created:'Creación de tarea',cron_modified:'Cambio en cron',net_connection:'Conexión de red',file_change:'Cambio de archivo',bulk_write:'Escritura masiva',outbound_transfer:'Transferencia saliente',encoded_payload:'Artefacto codificado',net_device:'Dispositivo en la red',port_listening:'Puerto a la escucha',inbound_connection:'Conexión entrante'};
 function put(id, node) { $(id).replaceChildren(node); }
 function renderMetrics(data){
  const stats=data.stats;
@@ -33,6 +33,9 @@ function renderKinds(data){const box=make('div');let max=Math.max(1,...data.stat
 const SOURCE_FMT={linux:'Linux',windows:'Windows',network:'Red',email:'Correo',fim:'Integridad',lab:'Laboratorio'};
 const base=s=>s?String(s).split(/[\\/]/).pop():'';
 function eventDetail(e){
+ if(e.kind==='net_device')return 'MAC '+(e.mac||'?')+' · IP '+(e.src_ip||'?')+(e.etiqueta?' · '+e.etiqueta:'')+(e.nuevo?' · NUEVO':'');
+ if(e.kind==='port_listening')return 'Puerto '+e.dst_port+(e.servicio?' · '+e.servicio:'')+(e.expuesto?' · expuesto a la red':' · solo este equipo')+(e.nuevo?' · NUEVO':'');
+ if(e.kind==='inbound_connection')return 'Entrante desde '+(e.src_ip||'?')+' al puerto '+e.dst_port+(e.servicio?' ('+e.servicio+')':'');
  const p=[];
  if(e.process)p.push(base(e.process)+(e.parent_process?' ← '+base(e.parent_process):''));
  if(e.kind==='auth_failure'||e.kind==='auth_success'){let who=(e.user||'')+(e.src_ip?(e.user?' @ ':'')+e.src_ip:'');if(who)p.push(who);}
@@ -59,7 +62,30 @@ function renderAlerts(){if(!dashboardData)return;const data=dashboardData;const 
  for(let i=0;i<6;i++){let cell=make('td');if(i===2)cell.append(make('span','severity-badge '+a.severity,a.severity));else if(i===5){cell.append(make('span','event-title',a.title),make('small','',a.summary))}else cell.textContent=cells[i];row.append(cell)}
  row.addEventListener('click',()=>{let existing=row.nextSibling;if(existing&&existing.classList.contains('detail')){existing.remove();return;}body.querySelectorAll('tr.detail').forEach(x=>x.remove());let detail=make('tr','detail'),td=make('td');td.colSpan=6;let layout=make('div','detail-grid');let left=make('div'),right=make('div');left.append(make('strong','', 'HIPÓTESIS DETECTADA'),make('p','',a.summary),make('strong','','EVIDENCIA TRAZABLE'),make('p','evidence',a.evidence.join(' · ')));right.append(make('strong','','ACCIÓN RECOMENDADA (REVISIÓN HUMANA)'),make('p','',a.recommendation),make('strong','','ALCANCE DE LA INFERENCIA'),make('p','','No implica atribución de autoría ni confirma una intrusión. Validar con fuentes independientes.'));layout.append(left,right);td.append(layout);const pb=(data.playbooks||{})[a.rule_id];if(pb){let plan=make('div','playbook');plan.append(make('strong','pb-title','PLAN DE RESPUESTA SUGERIDO · PRIORIDAD '+pb.prioridad+' — REQUIERE APROBACIÓN HUMANA'));plan.append(make('div','pb-label','Contención sugerida (reversible):'));let ol=make('ol');for(const s of pb.contencion)ol.append(make('li','',s));plan.append(ol);plan.append(make('div','pb-label','Seguimiento / erradicación:'));let ul=make('ul');for(const s of pb.seguimiento)ul.append(make('li','',s));plan.append(ul);plan.append(make('p','pb-note','VIGÍA-SOC no ejecuta estas acciones; son recomendaciones para revisión y aprobación humana.'));td.append(plan);}detail.append(td);row.after(detail)});
  body.append(row)}if(!filtered.length){let row=make('tr'),cell=make('td','','No hay alertas que coincidan con los filtros.');cell.colSpan=6;row.append(cell);body.append(row)}$('footerAlert').textContent=`Mostrando ${filtered.length} de ${data.alerts.length} alertas. Selecciona una fila para inspeccionar la regla, los hashes de evidencia y la recomendación.`;}
-async function reload(){const btn=$('refresh');btn.disabled=true;try{const response=await fetch('/api/status',{cache:'no-store'});if(!response.ok)throw Error(`HTTP ${response.status}`);dashboardData=await response.json();renderMetrics(dashboardData);renderPhases(dashboardData);renderSeverity(dashboardData);renderKinds(dashboardData);renderAlerts();renderEvents(dashboardData);renderContainment(dashboardData);}catch(e){$('footerAlert').textContent='No se pudo obtener el estado del motor: '+e.message;}finally{btn.disabled=false}}
+async function reload(){const btn=$('refresh');btn.disabled=true;try{const response=await fetch('/api/status',{cache:'no-store'});if(!response.ok)throw Error(`HTTP ${response.status}`);dashboardData=await response.json();renderMetrics(dashboardData);renderPhases(dashboardData);renderSeverity(dashboardData);renderKinds(dashboardData);renderAlerts();renderEvents(dashboardData);renderDevices(dashboardData);renderPorts(dashboardData);renderContainment(dashboardData);}catch(e){$('footerAlert').textContent='No se pudo obtener el estado del motor: '+e.message;}finally{btn.disabled=false}}
+function renderDevices(data){
+ const body=$('devices');if(!body)return;const evs=(data.events||[]).filter(e=>e.kind==='net_device');
+ const latest=new Map();for(const e of evs){const k=e.mac||e.src_ip;if(k&&!latest.has(k))latest.set(k,e);}
+ const list=[...latest.values()];body.replaceChildren();
+ for(const e of list){const tr=make('tr');const est=make('td');est.append(make('span','severity-badge '+(e.nuevo?'ALTA':''),e.nuevo?'NUEVO':'conocido'));
+  tr.append(est,make('td','',e.src_ip||'—'),make('td','mono',e.mac||'—'),make('td','',e.etiqueta||'—'));body.append(tr);}
+ if(!list.length){let tr=make('tr'),td=make('td','','Aún sin datos: ejecuta "Analizar ahora" o un escaneo de red.');td.colSpan=4;tr.append(td);body.append(tr);}
+ const nuevos=list.filter(e=>e.nuevo).length;
+ $('footerDevices').textContent=list.length+' dispositivo(s) en tu red'+(nuevos?' · '+nuevos+' NUEVO(s) sin reconocer':(list.length?' · todos conocidos':''))+'.';
+}
+function renderPorts(data){
+ const body=$('ports');if(!body)return;const evs=data.events||[];
+ const puertos=new Map();for(const e of evs){if(e.kind==='port_listening'&&!puertos.has(e.dst_port))puertos.set(e.dst_port,e);}
+ const entrantes=evs.filter(e=>e.kind==='inbound_connection');
+ const rows=[...puertos.values()].sort((a,b)=>a.dst_port-b.dst_port);body.replaceChildren();
+ for(const e of rows){const tr=make('tr');const exp=make('td');exp.append(make('span','severity-badge '+(e.expuesto&&e.servicio?'ALTA':''),e.expuesto?'Expuesto a la red':'Solo este equipo'));
+  tr.append(make('td','mono',e.dst_port),make('td','',e.servicio||'común'),exp,make('td','',e.nuevo?'A la escucha · NUEVO':'A la escucha'));body.append(tr);}
+ for(const e of entrantes){const tr=make('tr');const exp=make('td');exp.append(make('span','severity-badge ALTA','Entrante'));
+  tr.append(make('td','mono',e.dst_port),make('td','',e.servicio||'conexión'),exp,make('td','','Alguien conectado desde '+(e.src_ip||'?')));body.append(tr);}
+ if(!rows.length&&!entrantes.length){let tr=make('tr'),td=make('td','','Aún sin datos: ejecuta "Analizar ahora" o un escaneo.');td.colSpan=4;tr.append(td);body.append(tr);}
+ const sensibles=rows.filter(e=>e.servicio&&e.expuesto).length;
+ $('footerPorts').textContent=rows.length+' puerto(s) a la escucha'+(sensibles?' · '+sensibles+' servicio(s) sensible(s) expuesto(s)':'')+(entrantes.length?' · '+entrantes.length+' conexión(es) entrante(s)':'')+'.';
+}
 function renderContainment(data){
  const sel=$('killSelect');if(!sel)return;const prev=sel.value;const seen=new Set(),procs=[];
  for(const e of (data.events||[])){if(e.kind!=='process_start')continue;const pid=e.pid;if(pid===''||pid==null)continue;const key=String(pid);if(seen.has(key))continue;seen.add(key);const raw=e.process||'';const name=raw.split(/[\\/]/).pop()||raw||'proceso';procs.push({pid:key,label:name+' — PID '+key});}

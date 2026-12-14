@@ -19,15 +19,19 @@ RULES = {
  'R08': (4, 'ALTA', 'Autenticación correcta tras múltiples fallos', 'Verificar MFA, origen y legitimidad del acceso antes de concluir compromiso.'),
  'R09': (5, 'ALTA', 'Cambio de integridad SHA-256', 'Correlacionar con control de cambios y auditoría; el hash no atribuye autor.'),
  'R10': (7, 'MEDIA', 'Transferencia saliente de alto volumen', 'Comparar con línea base y destino; el tamaño aislado no demuestra exfiltración.'),
- 'R11': (2, 'MEDIA', 'Artefacto codificado con indicio de ejecución', 'Analizar en entorno aislado; la decodificación estática no confirma malware ni ejecución. Correlacionar con el origen del artefacto.')
+ 'R11': (2, 'MEDIA', 'Artefacto codificado con indicio de ejecución', 'Analizar en entorno aislado; la decodificación estática no confirma malware ni ejecución. Correlacionar con el origen del artefacto.'),
+ 'R12': (1, 'MEDIA', 'Dispositivo nuevo o desconocido en tu red', 'Identificar el equipo por su IP/MAC; si no es tuyo, cambiar la clave del WiFi y bloquearlo en el router.'),
+ 'R13': (6, 'ALTA', 'Servicio sensible expuesto a tu red', 'Cerrar o restringir el servicio si no lo usas; limitarlo a este equipo (localhost) o protegerlo con el firewall.'),
+ 'R14': (7, 'ALTA', 'Alguien conectado a un puerto de tu equipo', 'Confirmar si la conexión es tuya; si no, cerrar el servicio y revisar el programa que la atiende.'),
+ 'R15': (5, 'MEDIA', 'Puerto nuevo a la escucha en tu equipo', 'Verificar qué programa abrió el puerto; si es desconocido, investigar el proceso responsable.')
 }
 
-def alert(rule, evidence, summary):
+def alert(rule, evidence, summary, key=None):
     phase, severity, title, recommendation = RULES[rule]
     evidence = sorted(evidence, key=lambda e: (e['timestamp'], e['id']))
     ids = [e['id'] for e in evidence]
-    key = rule + '|' + '|'.join(ids)
-    return {'id': sha256(key.encode()).hexdigest()[:20], 'rule_id': rule,
+    ident = key if key is not None else (rule + '|' + '|'.join(ids))
+    return {'id': sha256(ident.encode()).hexdigest()[:20], 'rule_id': rule,
             'phase': phase, 'severity': severity, 'title': title,
             'host': evidence[0]['host'], 'timestamp': evidence[-1]['timestamp'],
             'summary': summary, 'recommendation': recommendation,
@@ -74,6 +78,22 @@ def detect(events):
             result.append(alert('R10', [e], f'Transferencia saliente de {e["bytes_out"]:,} bytes desde {e["host"]} hacia {e["dst_ip"] or "destino no registrado"}.'))
         if e['kind'] == 'encoded_payload' and (e['details'].get('exec_token') is True or e['details'].get('pyarmor') is True):
             result.append(alert('R11', [e], f'Artefacto {e["attachment"] or "sin nombre"!r} en {e["host"]}: {e["details"].get("capas", 0)} capa(s) de codificación revertidas por análisis estático; indicio de ejecución={e["details"].get("exec_token")}, PyArmor={e["details"].get("pyarmor")}. El contenido NO se ejecutó.'))
+        if e['kind'] == 'net_device' and e['details'].get('nuevo') is True:
+            d = e['details']
+            etiqueta = f' — {d.get("etiqueta")}' if d.get('etiqueta') else ''
+            result.append(alert('R12', [e], f'Apareció un dispositivo nuevo o desconocido en tu red: MAC {d.get("mac")} con IP {e["src_ip"]}{etiqueta}. Si no lo reconoces, podría ser alguien conectado a tu WiFi sin permiso.'))
+        if e['kind'] == 'port_listening':
+            d = e['details']
+            serv = d.get('servicio') or ''
+            if serv and d.get('expuesto') is True:
+                result.append(alert('R13', [e], f'Tu equipo tiene expuesto a la red el servicio {serv} (puerto {e["dst_port"]}). Si no lo usas, conviene cerrarlo para que nadie de fuera entre por ahí.', key=f'R13|{e["host"]}|{e["dst_port"]}'))
+            if d.get('nuevo') is True:
+                detalle = f' — {serv}' if serv else ''
+                result.append(alert('R15', [e], f'Se abrió un puerto nuevo a la escucha en tu equipo: {e["dst_port"]}{detalle}. Conviene revisar qué programa lo abrió.'))
+        if e['kind'] == 'inbound_connection':
+            serv = e['details'].get('servicio') or ''
+            extra = f' ({serv})' if serv else ''
+            result.append(alert('R14', [e], f'Alguien desde {e["src_ip"]} está conectado al puerto {e["dst_port"]}{extra} de tu equipo. Verifica si esa conexión es tuya; si no, ciérrala.', key=f'R14|{e["host"]}|{e["src_ip"]}|{e["dst_port"]}'))
     for (host, ip), items in windows(events, 'auth_failure', ('host','src_ip'), 10, 5,
                                     lambda e: bool(e['src_ip'])):
         result.append(alert('R07', items, f'Cinco o más fallos de autenticación desde {ip} en {host} (10 minutos).'))

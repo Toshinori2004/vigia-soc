@@ -20,15 +20,19 @@ echo            V I G I A - S O C
 echo      Centro de Operaciones de Seguridad
 echo ===============================================
 echo.
-echo    [1]  Analizar ESTA PC  (datos reales)
-echo    [2]  Ver demostracion  (datos de laboratorio)
-echo    [3]  Salir
+echo    [1]  Vigilancia en vivo   (vigila tu red y tu equipo y te avisa)
+echo    [2]  Analizar ahora       (una foto de tu equipo y tu red)
+echo    [3]  Ver demostracion     (datos de laboratorio)
+echo    [4]  Marcar todo como normal (deja de avisar de lo actual)
+echo    [5]  Salir
 echo.
 set "op="
-set /p "op=Elige una opcion (1/2/3) y presiona Enter: "
-if "%op%"=="1" goto real
-if "%op%"=="2" goto demo
-if "%op%"=="3" exit /b
+set /p "op=Elige una opcion (1-5) y presiona Enter: "
+if "%op%"=="1" goto vivo
+if "%op%"=="2" goto analizar
+if "%op%"=="3" goto demo
+if "%op%"=="4" goto aprender
+if "%op%"=="5" exit /b
 goto menu
 
 :freeport
@@ -36,12 +40,20 @@ rem Libera el puerto 8765 por si quedo otra ventana abierta (evita ver datos vie
 for /f "tokens=5" %%a in ('netstat -ano ^| findstr ":8765 " ^| findstr LISTENING') do taskkill /F /PID %%a >nul 2>nul
 exit /b
 
-:real
+:vivo
+call :freeport
 echo.
-echo  Analizando esta PC (solo lectura)...
-del /q data\real.db data\real.db-wal data\real.db-shm >nul 2>nul
-powershell -NoProfile -ExecutionPolicy Bypass -File ".\collectors\windows_scan.ps1" -OutputPath ".\data\mi_pc.jsonl"
-%PY% -m vigia_soc --db data\real.db ingest data\mi_pc.jsonl
+echo  Vigilancia en vivo: revisa tu red y tus puertos cada minuto y te avisa.
+echo  Se abrira el panel en el navegador. Deja esta ventana abierta.
+echo  Para detener: pulsa Ctrl+C en esta ventana.
+echo.
+%PY% -m vigia_soc --db data\real.db vigilar --panel --intervalo 60
+goto menu
+
+:analizar
+echo.
+echo  Analizando tu equipo y tu red (solo lectura)...
+%PY% -m vigia_soc --db data\real.db escanear
 call :freeport
 echo.
 echo  Abriendo panel en http://127.0.0.1:8765  (cierra con Ctrl+C)
@@ -57,4 +69,12 @@ echo.
 echo  Abriendo panel en http://127.0.0.1:8765  (cierra con Ctrl+C)
 start "" http://127.0.0.1:8765
 %PY% -m vigia_soc serve
+goto menu
+
+:aprender
+echo.
+echo  Marcando los dispositivos y puertos actuales como "lo normal"...
+%PY% -m vigia_soc aprender
+echo.
+pause
 goto menu

@@ -60,6 +60,11 @@ def read_events_table(conn, limit=600):
         det = e.get('details') or {}
         rec['cmdline'] = det.get('cmdline', '')
         rec['pid'] = det.get('pid', '')
+        rec['mac'] = det.get('mac', '')
+        rec['servicio'] = det.get('servicio', '')
+        rec['etiqueta'] = det.get('etiqueta', '')
+        rec['nuevo'] = bool(det.get('nuevo', False))
+        rec['expuesto'] = bool(det.get('expuesto', False))
         out.append(rec)
     return out
 

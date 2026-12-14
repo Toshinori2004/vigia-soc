@@ -8,11 +8,11 @@
 [![Python](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/)
 [![Dependencias](https://img.shields.io/badge/dependencias-0-success.svg)](#por-qué-sin-dependencias)
 [![Plataformas](https://img.shields.io/badge/plataformas-Windows%20%7C%20Linux%20%7C%20Docker-lightgrey.svg)](#inicio-rápido)
-[![Estado](https://img.shields.io/badge/estado-beta%20(v0.1.0)-orange.svg)](CHANGELOG.md)
+[![Estado](https://img.shields.io/badge/estado-beta%20(v0.2.0)-orange.svg)](CHANGELOG.md)
 <!-- Tras publicar, reemplaza Toshinori2004 por tu usuario/organización de GitHub: -->
 <!-- [![CI](https://github.com/Toshinori2004/vigia-soc/actions/workflows/ci.yml/badge.svg)](https://github.com/Toshinori2004/vigia-soc/actions) -->
 
-Correlaciona telemetría de **Linux, Windows y red**, genera **alertas verificables** con su evidencia y las ubica en las **siete fases de la Cyber Kill Chain** — todo local, sin dependencias y auditable. Panel web, contención manual de procesos y análisis estático de artefactos (sin ejecutarlos).
+Correlaciona telemetría de **Linux, Windows y red**, genera **alertas verificables** con su evidencia y las ubica en las **siete fases de la Cyber Kill Chain** — todo local, sin dependencias y auditable. Incluye **radar de red** (te avisa de equipos nuevos en tu WiFi), **vigilancia de puertos y conexiones** (servicios de riesgo como Telnet, conexiones entrantes), **modo de vigilancia continua**, panel web, contención manual de procesos y análisis estático de artefactos (sin ejecutarlos).
 
 <img src="docs/img/panel.jpg" alt="Panel de VIGÍA-SOC" width="760">
 
@@ -58,12 +58,15 @@ VIGÍA-SOC nace como proyecto educativo y crece como herramienta de cibersegurid
 ## Características
 
 - 🧩 **Normalización estricta** de eventos heterogéneos a un contrato único, con identificador **SHA-256** (deduplicación idempotente).
-- 🔗 **11 reglas (R01–R11)** con correlación por ventana temporal, cada una con fase, severidad, recomendación y evidencia.
+- 🔗 **15 reglas (R01–R15)** con correlación por ventana temporal, cada una con fase, severidad, recomendación y evidencia.
 - 🎯 **Mapeo a la Cyber Kill Chain** (7 fases): del reconocimiento a las acciones sobre los objetivos.
-- 🖥️ **Panel web local** (`127.0.0.1`) de solo lectura: métricas, mapa de fases, severidad y consola de alertas con trazabilidad.
+- 🛰️ **Radar de red**: descubre los dispositivos de tu red local (IP + MAC + nombre) y **avisa cuando aparece uno nuevo o desconocido** (posible intruso en tu WiFi).
+- 🔌 **Vigilancia de puertos y conexiones**: detecta **servicios sensibles expuestos** (Telnet, FTP, SMB, RDP…), **conexiones entrantes** desde otras máquinas y **puertos nuevos** a la escucha.
+- 👁️ **Modo de vigilancia continua** (`vigilar`): revisa tu red y tu equipo cada cierto tiempo y te avisa en vivo; opcionalmente abre el panel.
+- 🖥️ **Panel web local** (`127.0.0.1`) de solo lectura: métricas, mapa de fases, severidad, **dispositivos de tu red**, **puertos de tu equipo** y consola de alertas con trazabilidad.
 - 🛡️ **Contención manual** de procesos (*human-in-the-loop*): selección + confirmación, con PIDs del sistema protegidos.
 - 🔬 **Análisis estático** de artefactos codificados (Base64/XOR/hex, entropía, **AST** sin `exec`/`eval`, extracción de IOC).
-- 🧪 **19 pruebas** automáticas (unittest) que corren igual en **Windows, Linux y Docker**.
+- 🧪 **33 pruebas** automáticas (unittest) que corren igual en **Windows, Linux y Docker**.
 - 🐳 **Reproducible con Docker**; imagen pequeña y determinista.
 - 📦 **Cero dependencias de terceros** — solo la biblioteca estándar de Python.
 
@@ -84,11 +87,15 @@ Requisito único: **Python 3.10 o superior**. No hay que instalar nada más.
 ```bash
 git clone https://github.com/Toshinori2004/vigia-soc.git
 cd vigia-soc
-python -m vigia_soc demo      # carga telemetría de demostración (47 eventos → 11 alertas)
-python -m vigia_soc serve     # abre el panel en http://127.0.0.1:8765
+python -m vigia_soc demo         # carga telemetría de demostración (47 eventos → 11 alertas)
+python -m vigia_soc serve        # abre el panel en http://127.0.0.1:8765
+# …o vigila tu propia red y tu equipo en vivo:
+python -m vigia_soc vigilar --panel
 ```
 
 En **Windows** puedes usar `py -3` en vez de `python`, o el lanzador `VIGIA-SOC.bat` (doble clic → menú).
+
+> ¿No eres experto? Sigue la **[guía de instalación en casa](docs/INSTALACION_EN_CASA.md)**: paso a paso, para Windows y Linux.
 
 ### Con Docker
 
@@ -114,6 +121,9 @@ python -m vigia_soc <comando> [--db data/vigia.db]
 | Comando | Qué hace |
 |---|---|
 | `demo` | Inserta telemetría sintética y genera alertas (idempotente). |
+| `escanear` | Una **foto** de tu equipo y tu red: dispositivos, puertos y procesos. |
+| `vigilar [--panel] [--intervalo 60]` | **Vigilancia continua** de tu red y tus puertos; avisa en vivo. |
+| `aprender` | Marca lo actual (dispositivos y puertos) como **normal** para dejar de avisar de ello. |
 | `ingest <archivo.jsonl>` | Importa eventos recolectados (con autorización). |
 | `analyze` | Reevalúa las reglas sobre la base existente. |
 | `summary` | Resumen de métricas en JSON. |
@@ -138,6 +148,10 @@ python -m vigia_soc <comando> [--db data/vigia.db]
 | R05 | 6 · Comando y control | ≥4 conexiones con intervalos de 50–70 s | La periodicidad no demuestra C2 |
 | R06 | 7 · Acciones s/ objetivos | ≥6 archivos distintos cambiados en 2 min | Backup/indexación pueden coincidir |
 | R10 | 7 · Acciones s/ objetivos | Transferencia saliente ≥5 MB | El tamaño no demuestra exfiltración |
+| R12 | 1 · Reconocimiento | Dispositivo nuevo/desconocido en tu red local | No distingue un invitado legítimo de un intruso |
+| R15 | 5 · Instalación | Puerto nuevo a la escucha respecto a lo aprendido | Un programa legítimo pudo abrirlo |
+| R13 | 6 · Comando y control | Servicio sensible expuesto a la red (Telnet, FTP, SMB, RDP…) | Exponer un servicio ≠ estar comprometido |
+| R14 | 7 · Acciones s/ objetivos | Conexión entrante desde otra máquina a un servicio tuyo | Puede ser una conexión legítima |
 
 La columna de la fase **orienta el triage**, no es una verdad forense.
 
@@ -161,7 +175,7 @@ El operador selecciona el proceso y confirma; la función de contención protege
 python -m unittest discover -s tests -v
 ```
 
-19 pruebas cubren normalización, detección regla por regla, cabeceras de seguridad del panel y la contención (con un proceso "canario" que se crea y se finaliza dentro de la propia prueba).
+33 pruebas cubren normalización, detección regla por regla, los sensores de red y puertos (análisis de `arp`, `netstat` y `/proc/net/tcp`), cabeceras de seguridad del panel y la contención (con un proceso "canario" que se crea y se finaliza dentro de la propia prueba).
 
 <div align="center"><img src="docs/img/pruebas-kali.png" width="640"></div>
 
@@ -179,11 +193,13 @@ Reporte de vulnerabilidades: ver [`SECURITY.md`](SECURITY.md).
 
 VIGÍA-SOC crece por fases, a la vista de la comunidad. Próximos objetivos (no implementados aún):
 
-- [ ] Modo **monitoreo continuo** (daemon), no solo recolección puntual.
+- [x] Modo **monitoreo continuo** (`vigilar`), no solo recolección puntual.
+- [x] **Radar de red** y **vigilancia de puertos/conexiones** (v0.2).
+- [x] Recolector nativo de procesos para **Linux**.
 - [ ] Mapeo a **MITRE ATT&CK** además de la Cyber Kill Chain.
 - [ ] Reglas en formato **declarativo** (estilo Sigma) y más reglas.
-- [ ] Recolector nativo de procesos para **Linux**; ingesta de **syslog**.
-- [ ] Export a **STIX** y **notificaciones** (webhook).
+- [ ] Ingesta de **syslog**; etiquetas de fabricante (OUI) para los dispositivos.
+- [ ] Export a **STIX** y **notificaciones** (webhook / ntfy).
 - [ ] **Autenticación** del panel y agregación **multi-host**.
 
 ¿Te interesa alguna? Abre un *issue* o un *pull request*.
