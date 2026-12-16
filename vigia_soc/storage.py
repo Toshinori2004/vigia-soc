@@ -70,6 +70,11 @@ def read_events_table(conn, limit=600):
         rec['ultima_vez'] = det.get('ultima_vez', '')
         rec['tipo'] = det.get('tipo', '')
         rec['nombre'] = det.get('nombre', '')
+        rec['texto'] = det.get('texto', '')
+        rec['accion'] = det.get('accion', '')
+        rec['grupo'] = det.get('grupo', '')
+        rec['que'] = det.get('que', '')
+        rec['desactivado'] = bool(det.get('desactivado', False))
         out.append(rec)
     return out
 

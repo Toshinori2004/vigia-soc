@@ -29,8 +29,29 @@ RULES = {
  'R17': (1, 'MEDIA', 'Un dispositivo conocido se desconectó de tu red', 'Normal si apagaste el equipo; si no esperabas que se fuera, revisa qué pasó.'),
  'R18': (6, 'ALTA', 'Conexión con una IP de amenaza conocida (IOC)', 'Bloquear esa IP en el firewall/router e investigar el proceso que la contactó; un IOC es un fuerte indicio, confírmalo.'),
  'R19': (5, 'ALTA', 'Archivo que coincide con un indicador de amenaza (IOC)', 'Aislar el archivo (no ejecutarlo), analizarlo en entorno seguro y revisar cómo llegó.'),
- 'R20': (5, 'ALTA', 'Nuevo mecanismo de persistencia en tu equipo', 'Verificar quién creó esta tarea/servicio/arranque automático; si no lo reconoces, es señal de persistencia de malware.')
+ 'R20': (5, 'ALTA', 'Nuevo mecanismo de persistencia en tu equipo', 'Verificar quién creó esta tarea/servicio/arranque automático; si no lo reconoces, es señal de persistencia de malware.'),
+ 'R21': (4, 'ALTA', 'Proceso con indicios de descarga o ejecución en memoria', 'Revisar el programa y su línea de comandos; una descarga directa desde internet o la carga de código en memoria es una técnica común de malware. Aislar el equipo si no lo reconoces.'),
+ 'R22': (4, 'ALTA', 'PowerShell ofuscado (indicio de código malicioso)', 'Revisar el registro de PowerShell de ese equipo: la ofuscación y la descarga en memoria se usan para evadir el antivirus. Correlacionar con el proceso que lo lanzó.'),
+ 'R23': (5, 'ALTA', 'Cuenta de usuario nueva o elevación a administrador', 'Confirmar si tú creaste la cuenta o diste permisos de administrador; si no, puede ser un intento de mantener el acceso o escalar privilegios.'),
+ 'R24': (7, 'ALTA', 'Defensa de seguridad desactivada (antivirus o firewall)', 'Se refiere a Microsoft Defender y al Firewall de Windows: si usas otro antivirus o firewall de otra marca, es normal verlos apagados. Si no, reactívalos: tenerlos apagados es una técnica de evasión; verifica quién y por qué los desactivó.')
 }
+
+# Indicios fuertes de descarga/ejecución en memoria en una línea de comandos (R21).
+# Se eligieron tokens POCO comunes en uso normal para evitar falsos positivos.
+_R21_TOKENS = ('downloadstring', 'downloadfile', 'downloaddata', 'frombase64string',
+               'invoke-webrequest', 'invoke-restmethod', '-urlcache', 'bitsadmin',
+               'start-bitstransfer', 'net.webclient', 'reflection.assembly', 'iex(')
+# Indicios FUERTES de PowerShell ofuscado o descarga en memoria en un bloque de
+# script (R22). Se evitan tokens comunes en scripts legítimos (iex, -nop,
+# -noprofile, invoke-webrequest) para no generar falsos positivos: solo quedan
+# los patrones típicos de un «cradle» de descarga/ejecución en memoria.
+_R22_TOKENS = ('downloadstring', 'downloadfile', 'downloaddata', 'net.webclient',
+               'reflection.assembly', '::load(', '-encodedcommand')
+
+
+def _tokens_en(texto, tokens):
+    t = (texto or '').lower()
+    return [k for k in tokens if k in t]
 
 def alert(rule, evidence, summary, key=None):
     phase, severity, title, recommendation = RULES[rule]
@@ -120,6 +141,35 @@ def detect(events, iocs=None):
         if e['kind'] == 'persistence' and e['details'].get('nuevo') is True:
             d = e['details']
             result.append(alert('R20', [e], f'Apareció un mecanismo de persistencia nuevo en {e["host"]}: {d.get("tipo", "?")} «{d.get("nombre", "?")}» → {d.get("comando", "")[:120]}. Verifica si lo creaste tú.', key=f'R20|{e["host"]}|{d.get("tipo")}|{d.get("nombre")}'))
+        # R21 — Proceso con indicios de descarga directa o carga de código en memoria.
+        if e['kind'] == 'process_start':
+            cmdline = e['details'].get('cmdline', '')
+            golpes = _tokens_en(cmdline, _R21_TOKENS)
+            if golpes:
+                proc = e['process'].rsplit('\\', 1)[-1].rsplit('/', 1)[-1] or 'proceso'
+                clave = sha256(cmdline.lower().encode()).hexdigest()[:12]
+                result.append(alert('R21', [e], f'El proceso {proc} en {e["host"]} usa indicios de descarga o ejecución en memoria ({", ".join(golpes[:3])}). Revisa la línea de comandos.', key=f'R21|{e["host"]}|{proc}|{clave}'))
+        # R22 — PowerShell ofuscado (bloque de script del registro de PowerShell).
+        if e['kind'] == 'powershell_script':
+            texto = e['details'].get('texto', '')
+            golpes = _tokens_en(texto, _R22_TOKENS)
+            if golpes:
+                clave = sha256(texto.lower().encode()).hexdigest()[:12]
+                result.append(alert('R22', [e], f'Se registró PowerShell con indicios de ofuscación o descarga en memoria en {e["host"]} ({", ".join(golpes[:3])}). Es una técnica frecuente para evadir el antivirus.', key=f'R22|{e["host"]}|{clave}'))
+        # R23 — Cuenta nueva o elevación a administrador.
+        if e['kind'] == 'account_change':
+            d = e['details']
+            accion = d.get('accion', '')
+            grupo = d.get('grupo', '')
+            quien = e['user'] or d.get('usuario', '') or '?'
+            if accion == 'usuario_creado':
+                result.append(alert('R23', [e], f'Se creó la cuenta de usuario «{quien}» en {e["host"]}. Confirma si fuiste tú.', key=f'R23|{e["host"]}|{quien}|creado'))
+            elif accion == 'agregado_a_grupo' and 'admin' in grupo.lower():
+                result.append(alert('R23', [e], f'La cuenta «{quien}» fue agregada al grupo «{grupo}» en {e["host"]} (privilegios de administrador). Confirma si fuiste tú.', key=f'R23|{e["host"]}|{quien}|{grupo}'))
+        # R24 — Defensa de seguridad desactivada (antivirus en tiempo real o firewall).
+        if e['kind'] == 'defense_status' and e['details'].get('desactivado') is True:
+            que = e['details'].get('que', 'una protección')
+            result.append(alert('R24', [e], f'En {e["host"]} está desactivado: {que}. Apagar el antivirus o el firewall es una técnica de evasión; conviene reactivarlo.', key=f'R24|{e["host"]}|{que}'))
     for (host, ip), items in windows(events, 'auth_failure', ('host','src_ip'), 10, 5,
                                     lambda e: bool(e['src_ip'])):
         result.append(alert('R07', items, f'Cinco o más fallos de autenticación desde {ip} en {host} (10 minutos).'))
