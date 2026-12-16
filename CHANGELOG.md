@@ -9,6 +9,40 @@ y el proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es/)
 
 - (añade aquí tus cambios en curso)
 
+## [0.6.0] - 2026-12-16
+
+### Añadido
+
+- **Telemetría avanzada de Windows por PowerShell** (el colector visible
+  `collectors/windows_scan.ps1` se amplió; se integra sola en `escanear`,
+  `vigilar` y el botón "Analizar ahora"). Reglas nuevas mapeadas a la Cyber
+  Kill Chain:
+  - **R21 — Proceso con indicios de descarga o ejecución en memoria** (fase
+    Explotación): línea de comandos con «cradle» de descarga (`DownloadString`,
+    `Net.WebClient`, `bitsadmin`, `certutil -urlcache`…).
+  - **R22 — PowerShell ofuscado** (fase Explotación): bloques de script del
+    registro de PowerShell (evento 4104) con descarga en red o carga de código
+    en memoria. Filtro de indicios fuertes para evitar falsos positivos.
+  - **R23 — Cuenta nueva o elevación a administrador** (fase Instalación):
+    eventos de Seguridad 4720 (usuario creado) y 4728/4732 (agregado a un grupo
+    de administradores). Requiere privilegios de administrador.
+  - **R24 — Defensa de seguridad desactivada** (fase Acciones sobre objetivos):
+    Microsoft Defender en tiempo real o el Firewall de Windows apagados.
+  - Los **servicios recién instalados** (evento 7045) se tratan como
+    persistencia nueva y disparan **R20**.
+- Panel: etiquetas y detalle para los eventos nuevos (`PowerShell (script)`,
+  `Cuenta de usuario`, `Estado de defensa`).
+- 4 reglas nuevas (R21–R24) → **24 reglas**. 11 pruebas nuevas → **66**.
+
+### Nota honesta
+
+- R22 depende de que el **"Script Block Logging"** esté activado en Windows; sin
+  él, no hay eventos 4104 que leer. R23 necesita permisos de administrador.
+- R24 se refiere a **Microsoft Defender y al Firewall de Windows**: si usas otro
+  antivirus o firewall de otra marca, verlos apagados es normal.
+- Esta telemetría avanzada es específica de **Windows** (por PowerShell); en
+  Linux siguen activos el resto de sensores.
+
 ## [0.5.0] - 2026-12-14
 
 ### Añadido
@@ -131,7 +165,8 @@ Primera publicación abierta de VIGÍA-SOC.
 - Escucha solo en `127.0.0.1`; Content-Security-Policy estricta; valores del panel insertados como texto.
 - El análisis de artefactos nunca ejecuta el contenido; sin dependencias de terceros.
 
-[Unreleased]: https://github.com/Toshinori2004/vigia-soc/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/Toshinori2004/vigia-soc/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/Toshinori2004/vigia-soc/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/Toshinori2004/vigia-soc/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/Toshinori2004/vigia-soc/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/Toshinori2004/vigia-soc/compare/v0.2.0...v0.3.0

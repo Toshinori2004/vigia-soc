@@ -2,12 +2,18 @@
 .SYNOPSIS
   VIGIA-SOC - "Analizar esta PC": telemetria real de este Windows en JSONL. Solo lectura.
 .DESCRIPTION
-  Recolecta, SIN modificar nada y SIN requerir administrador:
+  Recolecta, SIN modificar nada y SIN requerir administrador (salvo donde se indica):
    - Procesos en ejecucion (con proceso padre y linea de comandos).
    - Tareas programadas con accion sospechosa (indicio de persistencia).
    - Conexiones de red establecidas (a donde habla el equipo).
    - Inicios de sesion recientes del registro de Seguridad (si estan disponibles).
+   - PowerShell ofuscado: bloques de script sospechosos (registro Operational, evento 4104).
+   - Servicios recien instalados (registro System, evento 7045): posible persistencia.
+   - Cuentas nuevas o agregadas a Administradores (registro Seguridad, 4720/4728/4732; requiere admin).
+   - Estado de las defensas: antivirus en tiempo real (Microsoft Defender) y firewall.
   No ejecuta ni bloquea nada. Revisa el JSONL antes de compartirlo (contiene datos del equipo).
+  Nota: 4104 solo trae datos si el "Script Block Logging" esta activado; 4720/4728/4732
+  requieren privilegios de administrador. Si falta permiso o registro, esa seccion se omite sin fallar.
 .EXAMPLE
   .\collectors\windows_scan.ps1 -OutputPath .\data\mi_pc.jsonl
 #>
@@ -122,6 +128,101 @@ try {
       if ([System.Net.IPAddress]::TryParse($f['IpAddress'], [ref]$pp)) { $rec['src_ip'] = [string]$f['IpAddress'] }
     }
     Write-Ev $rec
+  }
+} catch { }
+
+# ---------- 5) PowerShell ofuscado (registro Operational, evento 4104) ----------
+# Solo trae datos si el "Script Block Logging" esta activado. Se filtra a indicios
+# de ofuscacion/descarga en memoria para no exportar scripts legitimos.
+try {
+  # Indicios FUERTES de "cradle" de descarga/ejecucion en memoria (mismos que la regla R22).
+  $rx = '(?i)(downloadstring|downloadfile|downloaddata|net\.webclient|reflection\.assembly|::load\(|-encodedcommand)'
+  $vistosPS = @{}
+  foreach ($ev in (Get-WinEvent -FilterHashtable @{LogName='Microsoft-Windows-PowerShell/Operational'; Id=4104; StartTime=(Get-Date).AddHours(-24)} -MaxEvents 150 -ErrorAction Stop)) {
+    $txt = [string]$ev.Message
+    if (-not $txt) { continue }
+    $m = [regex]::Match($txt, $rx)
+    if (-not $m.Success) { continue }
+    # Guarda un fragmento ALREDEDOR de la coincidencia para que el token quede visible.
+    $start = [Math]::Max(0, $m.Index - 40)
+    $len = [Math]::Min(220, $txt.Length - $start)
+    $short = $txt.Substring($start, $len)
+    $sig = $short.Trim()
+    if ($vistosPS.ContainsKey($sig)) { continue }
+    $vistosPS[$sig] = $true
+    Write-Ev @{
+      timestamp = $ev.TimeCreated.ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
+      source = 'windows'; kind = 'powershell_script'; host = $hostName; process = 'powershell.exe'; simulated = $false
+      details = @{ ps_event = 4104; texto = [string]$short }
+    }
+  }
+} catch { }
+
+# ---------- 6) Servicios recien instalados (registro System, evento 7045) ----------
+try {
+  foreach ($ev in (Get-WinEvent -FilterHashtable @{LogName='System'; Id=7045; StartTime=(Get-Date).AddHours(-24)} -MaxEvents 80 -ErrorAction Stop)) {
+    [xml]$xml = $ev.ToXml()
+    $f = @{}
+    foreach ($n in $xml.Event.EventData.Data) { if ($n.Name) { $f[[string]$n.Name] = [string]$n.InnerText } }
+    $svc = if ($f.ContainsKey('ServiceName')) { [string]$f['ServiceName'] } else { '' }
+    $img = if ($f.ContainsKey('ImagePath')) { [string]$f['ImagePath'] } else { '' }
+    if (-not $svc) { continue }
+    $imgShort = if ($img.Length -gt 200) { $img.Substring(0,200) } else { $img }
+    Write-Ev @{
+      timestamp = $ev.TimeCreated.ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
+      source = 'windows'; kind = 'persistence'; host = $hostName; process = $imgShort; simulated = $false
+      details = @{ tipo = 'servicio (recien instalado)'; nombre = $svc; comando = $imgShort; nuevo = $true }
+    }
+  }
+} catch { }
+
+# ---------- 7) Cuentas nuevas o elevacion a administrador (Seguridad; requiere admin) ----------
+try {
+  foreach ($ev in (Get-WinEvent -FilterHashtable @{LogName='Security'; Id=4720,4728,4732; StartTime=(Get-Date).AddHours(-24)} -MaxEvents 100 -ErrorAction Stop)) {
+    [xml]$xml = $ev.ToXml()
+    $f = @{}
+    foreach ($n in $xml.Event.EventData.Data) { if ($n.Name) { $f[[string]$n.Name] = [string]$n.InnerText } }
+    $ts = $ev.TimeCreated.ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
+    if ($ev.Id -eq 4720) {
+      $u = if ($f.ContainsKey('TargetUserName')) { [string]$f['TargetUserName'] } else { '' }
+      if (-not $u) { continue }
+      Write-Ev @{ timestamp = $ts; source = 'windows'; kind = 'account_change'; host = $hostName; user = $u; simulated = $false; details = @{ ev = [int]$ev.Id; accion = 'usuario_creado' } }
+    } else {
+      $grp = if ($f.ContainsKey('TargetUserName')) { [string]$f['TargetUserName'] } else { '' }
+      $mem = if ($f.ContainsKey('MemberName')) { [string]$f['MemberName'] } else { '' }
+      if (-not $mem -or $mem -eq '-') { if ($f.ContainsKey('MemberSid')) { $mem = [string]$f['MemberSid'] } }
+      $memShort = if ($mem.Length -gt 120) { $mem.Substring(0,120) } else { $mem }
+      Write-Ev @{ timestamp = $ts; source = 'windows'; kind = 'account_change'; host = $hostName; user = $memShort; simulated = $false; details = @{ ev = [int]$ev.Id; accion = 'agregado_a_grupo'; grupo = $grp } }
+    }
+  }
+} catch { }
+
+# ---------- 8) Estado de las defensas (antivirus en tiempo real y firewall) ----------
+# Emite SIEMPRE un evento de estado (util para el panel). Solo marca "desactivado"
+# el antivirus cuando Defender esta claramente apagado (si usas otro antivirus, puede
+# reportar Defender en reposo; por eso se exige tiempo-real Y antivirus en falso).
+try {
+  $avOff = $false; $avText = ''
+  try {
+    $mp = Get-MpComputerStatus -ErrorAction Stop
+    if ($mp -and (-not $mp.RealTimeProtectionEnabled) -and (-not $mp.AntivirusEnabled)) {
+      $avOff = $true; $avText = 'antivirus en tiempo real (Microsoft Defender)'
+    }
+  } catch { }
+  $fwOff = @()
+  try {
+    foreach ($p in (Get-NetFirewallProfile -ErrorAction Stop)) {
+      if (-not $p.Enabled) { $fwOff += [string]$p.Name }
+    }
+  } catch { }
+  $desact = $avOff -or ($fwOff.Count -gt 0)
+  $que = @()
+  if ($avOff) { $que += $avText }
+  if ($fwOff.Count -gt 0) { $que += ('firewall (perfil ' + ($fwOff -join ', ') + ')') }
+  $queTxt = if ($que.Count -gt 0) { $que -join ' y ' } else { 'ninguna (antivirus y firewall activos)' }
+  Write-Ev @{
+    timestamp = $nowUtc; source = 'windows'; kind = 'defense_status'; host = $hostName; simulated = $false
+    details = @{ desactivado = [bool]$desact; que = [string]$queTxt; antivirus = [bool](-not $avOff); firewall = [bool]($fwOff.Count -eq 0) }
   }
 } catch { }
 

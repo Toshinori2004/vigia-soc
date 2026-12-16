@@ -14,8 +14,19 @@
 > **Actualización v0.5 (misma fecha):** se añadieron los dos puntos prioritarios
 > de la sección 6: **inteligencia de amenazas offline (IOC)** —marca IPs y hashes
 > "malos conocidos" (R18/R19)— y **detección de persistencia en vivo** (R20:
-> tareas programadas, claves de arranque, cron y autostart). Quedan pendientes
-> MITRE ATT&CK, beaconing en vivo y el endurecimiento del panel/BD.
+> tareas programadas, claves de arranque, cron y autostart).
+>
+> **Actualización v0.6 (2026-12-16):** **telemetría avanzada de Windows por
+> PowerShell**, que cubre parte de la "superficie" que una Kill Chain necesita
+> para ver un troyano en acción: **procesos con descarga/ejecución en memoria**
+> (R21), **PowerShell ofuscado** vía evento 4104 (R22), **cuentas nuevas o
+> elevadas a administrador** vía 4720/4728/4732 (R23) y **antivirus/firewall de
+> Windows desactivados** (R24); los **servicios recién instalados** (7045)
+> alimentan R20. Verificado en vivo sobre el equipo real (617 eventos, 0
+> inválidos; R22 afinado a indicios fuertes para evitar falsos positivos del
+> editor de PowerShell). Quedan pendientes **MITRE ATT&CK**, **beaconing/C2 en
+> vivo** y el **endurecimiento del panel/BD**; esta telemetría es específica de
+> Windows (R22 exige *Script Block Logging*; R23 exige administrador).
 
 ---
 
