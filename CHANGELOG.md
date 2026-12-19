@@ -33,6 +33,17 @@ y el proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es/)
   no inundar la consola. Su confianza sube a ALTA si se corrobora (persistencia,
   autenticación, servicio nuevo…) y respeta la lista de permitidos. 8 pruebas
   nuevas (`tests/test_fase2.py`); 90 en total.
+- **Captura de paquetes opcional (Fase 3 del IDS/IPS) — solo IDS, nunca en
+  línea.** Nuevo módulo `netcapture.py` y comando `python -m vigia_soc captura`:
+  con la dependencia **opcional** `scapy` y privilegios de administrador, observa
+  el tráfico TCP y detecta también los **escaneos de media apertura** (SYN sin
+  completar) que no aparecen en la tabla de conexiones del sistema; alimentan
+  R29. Solo observa (`store=False`): jamás modifica, retiene ni bloquea paquetes.
+  Multiplataforma (Linux con AF_PACKET; Windows con Npcap). Si `scapy` no está
+  instalado o faltan privilegios, degrada con un mensaje claro y el resto
+  funciona igual — el núcleo sigue siendo **cero dependencias**. La
+  transformación paquete→evento es una función pura y testeable sin `scapy` ni
+  privilegios. 5 pruebas nuevas (`tests/test_fase3.py`); 95 en total.
 
 ## [0.7.0] - 2026-12-19
 

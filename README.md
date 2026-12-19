@@ -60,6 +60,7 @@ VIGÍA-SOC nace como proyecto educativo y crece como herramienta de cibersegurid
 - 🧩 **Normalización estricta** de eventos heterogéneos a un contrato único, con identificador **SHA-256** (deduplicación idempotente).
 - 🔗 **29 reglas (R01–R29)** con correlación por ventana temporal, cada una con fase, severidad, recomendación, **confianza (BAJA/MEDIA/ALTA)** y evidencia.
 - 🛰️ **IDS de red por flujos (sensor pasivo):** detecta **escaneos entrantes** contra tu equipo (R29) leyendo la tabla de conexiones del sistema, sin capturar paquetes ni dependencias.
+- 📡 **Captura de paquetes opcional (IDS, nunca en línea):** con la dependencia *opcional* `scapy` y privilegios de administrador, `python -m vigia_soc captura` observa el tráfico TCP y ve también los **escaneos de media apertura** (SYN que no completan). Solo observa —jamás bloquea ni modifica tráfico— y si falta `scapy` degrada con un mensaje claro; el núcleo sigue siendo cero-dependencias.
 - 🎯 **Mapeo a la Cyber Kill Chain** (7 fases): del reconocimiento a las acciones sobre los objetivos.
 - 🛰️ **Radar de red**: descubre los dispositivos de tu red local (IP + MAC + **fabricante**) y **avisa cuando aparece uno nuevo o desconocido** (posible intruso en tu WiFi). El fabricante sale de una **base OUI local** (offline) y detecta las MAC aleatorias de privacidad.
 - 📡 **Presencia de dispositivos**: te avisa cuando un equipo conocido se **reconecta** (R16) o se **desconecta** (R17), con la **última vez visto**.
@@ -74,9 +75,9 @@ VIGÍA-SOC nace como proyecto educativo y crece como herramienta de cibersegurid
 - 🖥️ **Panel web local** (`127.0.0.1`) de solo lectura: métricas, mapa de fases, severidad, **dispositivos de tu red**, **puertos de tu equipo** y consola de alertas con trazabilidad.
 - 🛡️ **Contención manual** de procesos (*human-in-the-loop*): selección + confirmación, con PIDs del sistema protegidos.
 - 🔬 **Análisis estático** de artefactos codificados (Base64/XOR/hex, entropía, **AST** sin `exec`/`eval`, extracción de IOC).
-- 🧪 **90 pruebas** automáticas (unittest) que corren igual en **Windows, Linux y Docker**.
+- 🧪 **95 pruebas** automáticas (unittest) que corren igual en **Windows, Linux y Docker**.
 - 🐳 **Reproducible con Docker**; imagen pequeña y determinista.
-- 📦 **Cero dependencias de terceros** — solo la biblioteca estándar de Python.
+- 📦 **Cero dependencias de terceros en el núcleo** — solo la biblioteca estándar de Python. La única dependencia opcional es `scapy`, exclusiva del comando `captura`; sin ella todo lo demás funciona igual.
 
 ### ¿Por qué sin dependencias?
 
@@ -132,6 +133,7 @@ python -m vigia_soc <comando> [--db data/vigia.db]
 | `escanear` | Una **foto** de tu equipo y tu red: dispositivos, puertos y procesos. |
 | `vigilar [--panel] [--intervalo 60] [--webhook URL]` | **Vigilancia continua** de tu red y tus puertos; **avisa** en escritorio (y al celular con `--webhook`). |
 | `aprender` | Marca lo actual (dispositivos y puertos) como **normal** para dejar de avisar de ello. |
+| `captura [--segundos 20] [--limite 2000]` | **IDS opcional**: observa el tráfico TCP y detecta escaneos (incl. media apertura). Necesita `scapy` + privilegios; **solo observa, nunca bloquea**. |
 | `ingest <archivo.jsonl>` | Importa eventos recolectados (con autorización). |
 | `analyze` | Reevalúa las reglas sobre la base existente. |
 | `summary` | Resumen de métricas en JSON. |
@@ -221,7 +223,7 @@ El operador selecciona el proceso y confirma; la función de contención protege
 python -m unittest discover -s tests -v
 ```
 
-90 pruebas cubren normalización, detección regla por regla, los sensores de red y puertos, el **fabricante por MAC**, la **presencia** (reconexión/desconexión), los **accesos en vivo** (fuerza bruta), la **inteligencia de amenazas** (IOC), la **persistencia**, la **telemetría avanzada de Windows** (R21–R24), la **evasión, anti-forense y persistencia avanzada** (R25–R28), el **escaneo entrante por flujos** (R29) y la **confianza con correlación** (BAJA/MEDIA/ALTA), los avisos (escritorio y webhook) (análisis de `arp`, `netstat` y `/proc/net/tcp`), cabeceras de seguridad del panel y la contención (con un proceso "canario" que se crea y se finaliza dentro de la propia prueba).
+95 pruebas cubren normalización, detección regla por regla, los sensores de red y puertos, la **captura opcional de paquetes** (transformación pura paquete→evento y degradación sin `scapy`), el **fabricante por MAC**, la **presencia** (reconexión/desconexión), los **accesos en vivo** (fuerza bruta), la **inteligencia de amenazas** (IOC), la **persistencia**, la **telemetría avanzada de Windows** (R21–R24), la **evasión, anti-forense y persistencia avanzada** (R25–R28), el **escaneo entrante por flujos** (R29) y la **confianza con correlación** (BAJA/MEDIA/ALTA), los avisos (escritorio y webhook) (análisis de `arp`, `netstat` y `/proc/net/tcp`), cabeceras de seguridad del panel y la contención (con un proceso "canario" que se crea y se finaliza dentro de la propia prueba).
 
 <div align="center"><img src="docs/img/pruebas-kali.png" width="640"></div>
 
