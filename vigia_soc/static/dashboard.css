@@ -76,6 +76,7 @@ main{max-width:1500px;margin:auto;padding:0 26px 34px}
 .metric .jump{color:var(--accent);font-weight:700;margin-top:8px}
 .metric-ico{position:absolute;top:14px;right:14px;color:var(--ink-faint)}
 .metric-ico svg{width:18px;height:18px;display:block}
+.metric-ico img.pack-ico{width:30px;height:30px;object-fit:contain;display:block}
 
 .top-grid,.mid-grid{display:grid;grid-template-columns:2.08fr 1fr;gap:14px;margin-bottom:14px}
 .mid-grid{grid-template-columns:1.38fr 1fr}
@@ -93,6 +94,7 @@ main{max-width:1500px;margin:auto;padding:0 26px 34px}
 .stage .stage-number{display:grid;place-items:center;margin:0 auto 8px;width:38px;height:38px;border-radius:10px;
   color:var(--ink);background:var(--accent-soft);border:1px solid var(--line-strong)}
 .stage .stage-number svg{width:20px;height:20px;display:block}
+.stage .stage-number img.stage-img{width:30px;height:30px;object-fit:contain;display:block}
 .stage .stage-phase{font-size:9px;letter-spacing:.7px;font-weight:700;color:var(--ink-faint);text-transform:uppercase;margin-bottom:3px}
 .stage h3{font-size:12px;line-height:1.25;margin:0;min-height:32px;color:var(--ink)}
 .stage .stage-count{font-size:24px;font-weight:700;margin-top:6px;color:var(--ink)}
@@ -121,6 +123,7 @@ main{max-width:1500px;margin:auto;padding:0 26px 34px}
 .cyan{color:var(--accent)}.green{color:#2f7d73}.violet{color:#51607a}
 .tech-left{display:flex;align-items:center;gap:9px;min-width:0}
 .tech-ico svg{width:18px;height:18px;display:block}
+.tech-ico img.pack-ico{width:26px;height:26px;object-fit:contain;display:block}
 
 /* Pipeline */
 .pipeline{display:flex;align-items:stretch;gap:6px;margin:20px 0 10px}
@@ -131,6 +134,7 @@ main{max-width:1500px;margin:auto;padding:0 26px 34px}
 .pipeline>b{color:var(--line-strong);align-self:center;font-size:18px}
 .pipe-ico{display:block;margin-bottom:4px}
 .pipe-ico svg{width:20px;height:20px;display:block}
+.pipe-ico img.pack-ico{width:32px;height:32px;object-fit:contain;display:block;margin:0 auto}
 
 /* Volumen por categoría */
 .kinds{display:grid;gap:9px}

@@ -4,18 +4,18 @@ const $ = id => document.getElementById(id);
 const make = (tag, cls, value) => { const e=document.createElement(tag); if(cls)e.className=cls;if(value!==undefined)e.textContent=String(value);return e;};
 const PHASE_COLORS = ['#3b6ea5','#51708f','#6a7f93','#b04f3a','#b07a2e','#2f7d73','#51607a'];
 const PHASE_ICONS = [
- '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>',
- '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8l-9-5-9 5v8l9 5 9-5V8z"/><path d="M3 8l9 5 9-5"/><path d="M12 13v8"/></svg>',
- '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4 20-7z"/></svg>',
- '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L3 14h7l-1 8 10-12h-7l1-8z"/></svg>',
- '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M5 21h14"/></svg>',
- '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.9 11a7 7 0 0 1 14.2 0"/><path d="M7.8 14a3.5 3.5 0 0 1 8.4 0"/><circle cx="12" cy="18" r="1.3"/></svg>',
- '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1"/></svg>'];
+ '<img src="/brand/phase-1.png" alt="" class="stage-img"/>',
+ '<img src="/brand/phase-2.png" alt="" class="stage-img"/>',
+ '<img src="/brand/phase-3.png" alt="" class="stage-img"/>',
+ '<img src="/brand/phase-4.png" alt="" class="stage-img"/>',
+ '<img src="/brand/phase-5.png" alt="" class="stage-img"/>',
+ '<img src="/brand/phase-6.png" alt="" class="stage-img"/>',
+ '<img src="/brand/phase-7.png" alt="" class="stage-img"/>'];
 const METRIC_ICONS = [
- '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l2.5 7 5-14 2.5 7h4"/></svg>',
- '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l9 16H3z"/><path d="M12 10v4"/><path d="M12 16.5h.01"/></svg>',
- '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8"/><path d="M12 16v4"/></svg>',
- '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v5c0 4.5-3.5 7.5-8 9-4.5-1.5-8-4.5-8-9V6z"/><path d="M9 11.5l2 2 4-4"/></svg>'];
+ '<img src="/brand/metric-1.png" alt="" class="pack-ico"/>',
+ '<img src="/brand/metric-2.png" alt="" class="pack-ico"/>',
+ '<img src="/brand/metric-3.png" alt="" class="pack-ico"/>',
+ '<img src="/brand/metric-4.png" alt="" class="pack-ico"/>'];
 const FORMAT = {port_probe:'Sondeo de puertos',auth_failure:'Inicio de sesión fallido',auth_success:'Inicio de sesión correcto',email_attachment:'Adjunto de correo',process_start:'Creación de proceso',scheduled_task_created:'Creación de tarea',cron_modified:'Cambio en cron',net_connection:'Conexión de red',file_change:'Cambio de archivo',bulk_write:'Escritura masiva',outbound_transfer:'Transferencia saliente',encoded_payload:'Artefacto codificado',net_device:'Dispositivo en la red',port_listening:'Puerto a la escucha',inbound_connection:'Conexión entrante',persistence:'Persistencia (tarea/arranque)',powershell_script:'PowerShell (script)',account_change:'Cuenta de usuario',defense_status:'Estado de defensa',log_cleared:'Borrado de registros',autorun:'Arranque automático',av_exclusion:'Exclusión de antivirus',wmi_persistence:'Persistencia WMI'};
 function put(id, node) { $(id).replaceChildren(node); }
 function renderMetrics(data){
