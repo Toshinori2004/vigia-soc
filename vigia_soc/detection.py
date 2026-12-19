@@ -37,7 +37,8 @@ RULES = {
  'R25': (7, 'ALTA', 'Borrado de registros de eventos (anti-forense)', 'Alguien limpió el registro de eventos de Windows. Borrar los logs es una técnica para eliminar rastros tras un ataque. Confirma si fue un mantenimiento autorizado; si no, investiga qué pasó en ese equipo justo antes del borrado.'),
  'R26': (5, 'ALTA', 'Nueva entrada de arranque automático sospechosa', 'Un programa quedó configurado para ejecutarse solo al iniciar sesión (clave Run del registro) con indicios de abuso (ruta temporal, LOLBin o PowerShell codificado). Es una técnica de persistencia típica de malware; verifica si la creaste tú y, si no, elimínala e investiga el archivo.'),
  'R27': (7, 'MEDIA', 'Exclusión de antivirus configurada', 'Microsoft Defender tiene una ruta, extensión o proceso excluido del análisis. Puede ser legítima (si tú la configuraste), pero los atacantes añaden exclusiones para que su malware no sea detectado. Confirma que la exclusión es tuya y conocida.'),
- 'R28': (5, 'ALTA', 'Persistencia por suscripción de eventos WMI', 'Existe una suscripción de eventos WMI que ejecuta un comando o script. Es una técnica de persistencia sigilosa y avanzada (sobrevive a reinicios y es poco visible). Verifica si es tuya; si no la reconoces, elimínala e investiga el comando asociado.')
+ 'R28': (5, 'ALTA', 'Persistencia por suscripción de eventos WMI', 'Existe una suscripción de eventos WMI que ejecuta un comando o script. Es una técnica de persistencia sigilosa y avanzada (sobrevive a reinicios y es poco visible). Verifica si es tuya; si no la reconoces, elimínala e investiga el comando asociado.'),
+ 'R29': (1, 'MEDIA', 'Escaneo de puertos entrante (reconocimiento)', 'Un mismo origen tocó varios puertos de tu equipo en poco tiempo: es un patrón de escaneo. Identifica el origen; si no lo reconoces, bloquéalo en el firewall/router y revisa qué servicios tienes expuestos. Un escaneo solo es reconocimiento, no confirma intrusión.')
 }
 
 # Indicios fuertes de descarga/ejecución en memoria en una línea de comandos (R21).
@@ -122,11 +123,17 @@ def _correlacionar(alertas, events, allowlist):
     ev_de = lambda a: [por_id[i] for i in a['evidence'] if i in por_id]
     src_ips = lambda a: {e['src_ip'] for e in ev_de(a) if e.get('src_ip')}
     puertos = lambda a: {e['dst_port'] for e in ev_de(a) if e.get('dst_port')}
+    # Si un origen hizo un escaneo entrante (R29), sus conexiones individuales
+    # (R14) son redundantes: las resume R29. Se quitan para no inundar la consola.
+    escaneos = {(a['host'], ip) for a in alertas if a['rule_id'] == 'R29' for ip in src_ips(a)}
+    if escaneos:
+        alertas = [a for a in alertas if not (a['rule_id'] == 'R14'
+                   and any((a['host'], ip) in escaneos for ip in src_ips(a)))]
     scanners = set(allowlist.get('escaneres_autorizados', [])) | set(allowlist.get('ips_gestion', []))
     gestion = set(allowlist.get('ips_gestion', []))
     no_subir = set()
     for a in alertas:
-        if a['rule_id'] == 'R01' and src_ips(a) & scanners:
+        if a['rule_id'] in ('R01', 'R29') and src_ips(a) & scanners:
             a['confianza'] = 'BAJA'
             no_subir.add(a['id'])
         elif a['rule_id'] == 'R14' and src_ips(a) & gestion:
@@ -148,7 +155,12 @@ def _correlacionar(alertas, events, allowlist):
                                   for b in grupo if b is not a)
             if r == 'R01' and cerca({'R07', 'R08', 'R14', 'R15', 'R20', 'R23'}):
                 subir(a)
-            elif r == 'R13' and any(b['rule_id'] == 'R14' and b['id'] not in no_subir and (puertos(b) & puertos(a)) for b in grupo):
+            # R29 se construye a partir de las conexiones entrantes (las mismas que
+            # generan R14), así que R14 NO es corroboración independiente de R29.
+            elif r == 'R29' and cerca({'R07', 'R08', 'R15', 'R20', 'R23'}):
+                subir(a)
+            elif r == 'R13' and (any(b['rule_id'] == 'R14' and b['id'] not in no_subir and (puertos(b) & puertos(a)) for b in grupo)
+                                 or any(b['rule_id'] == 'R29' and b['id'] not in no_subir for b in grupo)):
                 subir(a)
             elif r == 'R14' and a['id'] not in no_subir and any(b['rule_id'] == 'R13' and (puertos(b) & puertos(a)) for b in grupo):
                 subir(a)
@@ -174,6 +186,12 @@ def detect(events, iocs=None, allowlist=None):
                                     lambda e: bool(e['src_ip']),
                                     lambda a: len({e['dst_port'] for e in a}) >= 6):
         result.append(alert('R01', items, f'El origen {ip} intentó {len({e["dst_port"] for e in items})} puertos distintos en 5 minutos en {host}.'))
+    # R29 — Escaneo ENTRANTE por flujos: un mismo origen tocó ≥6 puertos distintos
+    # de este equipo (tabla de conexiones del sistema, acumulada por el sensor).
+    for (host, ip), items in windows(events, 'inbound_connection', ('host','src_ip'), 5, 6,
+                                    lambda e: bool(e['src_ip']),
+                                    lambda a: len({e['dst_port'] for e in a}) >= 6):
+        result.append(alert('R29', items, f'Alguien desde {ip} se conectó a {len({e["dst_port"] for e in items})} puertos distintos de tu equipo {host} en 5 minutos: es un patrón de escaneo (reconocimiento).'))
     risky = ('.js', '.vbs', '.hta', '.lnk', '.iso', '.ps1', '.wsf')
     for e in events:
         if e['kind'] == 'email_attachment' and e['attachment'].lower().endswith(risky):

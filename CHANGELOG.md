@@ -24,6 +24,15 @@ y el proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es/)
   - La confianza se persiste (nueva columna en SQLite, con migración automática),
     se muestra en el panel (insignia en cada alerta y en el detalle) y se expone en
     `/api/status`. 9 pruebas nuevas (`tests/test_confianza.py`).
+- **Sensor pasivo de red por flujos (Fase 2 del IDS/IPS).** Nueva regla **R29 —
+  Escaneo de puertos entrante**: un mismo origen que toca ≥6 puertos distintos de
+  tu equipo en 5 minutos (patrón de reconocimiento contra el host), leyendo la
+  tabla de conexiones del sistema que ya recolecta el sensor — sin capturar
+  paquetes ni dependencias, igual en Linux y Windows. Cuando hay un escaneo R29,
+  las conexiones entrantes individuales (R14) de ese origen se resumen en R29 para
+  no inundar la consola. Su confianza sube a ALTA si se corrobora (persistencia,
+  autenticación, servicio nuevo…) y respeta la lista de permitidos. 8 pruebas
+  nuevas (`tests/test_fase2.py`); 90 en total.
 
 ## [0.7.0] - 2026-12-19
 

@@ -131,6 +131,12 @@ PLAYBOOKS = {
                   'Analizar el comando o script asociado en un entorno aislado.'],
    'seguimiento': ['Identificar cómo y cuándo se creó la suscripción WMI.',
                    'Buscar suscripciones WMI equivalentes en otros equipos del parque.']},
+ 'R29': {'prioridad': 'Media',
+   'contencion': ['Identificar el origen del escaneo (IP) y si pertenece a tu red o es externo.',
+                  'Si no es reconocido, bloquear el origen en el firewall/router (reversible).',
+                  'Revisar qué puertos/servicios quedaron expuestos y cerrar los que no uses.'],
+   'seguimiento': ['Confirmar si el escaneo fue una herramienta autorizada (inventario, auditoría).',
+                   'Vigilar conexiones posteriores desde ese mismo origen hacia servicios abiertos.']},
 }
 
 

@@ -58,7 +58,8 @@ VIGÍA-SOC nace como proyecto educativo y crece como herramienta de cibersegurid
 ## Características
 
 - 🧩 **Normalización estricta** de eventos heterogéneos a un contrato único, con identificador **SHA-256** (deduplicación idempotente).
-- 🔗 **28 reglas (R01–R28)** con correlación por ventana temporal, cada una con fase, severidad, recomendación y evidencia.
+- 🔗 **29 reglas (R01–R29)** con correlación por ventana temporal, cada una con fase, severidad, recomendación, **confianza (BAJA/MEDIA/ALTA)** y evidencia.
+- 🛰️ **IDS de red por flujos (sensor pasivo):** detecta **escaneos entrantes** contra tu equipo (R29) leyendo la tabla de conexiones del sistema, sin capturar paquetes ni dependencias.
 - 🎯 **Mapeo a la Cyber Kill Chain** (7 fases): del reconocimiento a las acciones sobre los objetivos.
 - 🛰️ **Radar de red**: descubre los dispositivos de tu red local (IP + MAC + **fabricante**) y **avisa cuando aparece uno nuevo o desconocido** (posible intruso en tu WiFi). El fabricante sale de una **base OUI local** (offline) y detecta las MAC aleatorias de privacidad.
 - 📡 **Presencia de dispositivos**: te avisa cuando un equipo conocido se **reconecta** (R16) o se **desconecta** (R17), con la **última vez visto**.
@@ -73,7 +74,7 @@ VIGÍA-SOC nace como proyecto educativo y crece como herramienta de cibersegurid
 - 🖥️ **Panel web local** (`127.0.0.1`) de solo lectura: métricas, mapa de fases, severidad, **dispositivos de tu red**, **puertos de tu equipo** y consola de alertas con trazabilidad.
 - 🛡️ **Contención manual** de procesos (*human-in-the-loop*): selección + confirmación, con PIDs del sistema protegidos.
 - 🔬 **Análisis estático** de artefactos codificados (Base64/XOR/hex, entropía, **AST** sin `exec`/`eval`, extracción de IOC).
-- 🧪 **73 pruebas** automáticas (unittest) que corren igual en **Windows, Linux y Docker**.
+- 🧪 **90 pruebas** automáticas (unittest) que corren igual en **Windows, Linux y Docker**.
 - 🐳 **Reproducible con Docker**; imagen pequeña y determinista.
 - 📦 **Cero dependencias de terceros** — solo la biblioteca estándar de Python.
 
@@ -156,6 +157,7 @@ python -m vigia_soc <comando> [--db data/vigia.db]
 | R06 | 7 · Acciones s/ objetivos | ≥6 archivos distintos cambiados en 2 min | Backup/indexación pueden coincidir |
 | R10 | 7 · Acciones s/ objetivos | Transferencia saliente ≥5 MB | El tamaño no demuestra exfiltración |
 | R12 | 1 · Reconocimiento | Dispositivo nuevo/desconocido en tu red local | No distingue un invitado legítimo de un intruso |
+| R29 | 1 · Reconocimiento | **Escaneo de puertos entrante**: un origen toca ≥6 puertos tuyos en 5 min | Un escaneo es reconocimiento, no confirma intrusión (la confianza sube si se corrobora) |
 | R15 | 5 · Instalación | Puerto nuevo a la escucha respecto a lo aprendido | Un programa legítimo pudo abrirlo |
 | R13 | 6 · Comando y control | Servicio sensible expuesto a la red (Telnet, FTP, SMB, RDP…) | Exponer un servicio ≠ estar comprometido |
 | R14 | 7 · Acciones s/ objetivos | Conexión entrante desde otra máquina a un servicio tuyo | Puede ser una conexión legítima |
@@ -219,7 +221,7 @@ El operador selecciona el proceso y confirma; la función de contención protege
 python -m unittest discover -s tests -v
 ```
 
-73 pruebas cubren normalización, detección regla por regla, los sensores de red y puertos, el **fabricante por MAC**, la **presencia** (reconexión/desconexión), los **accesos en vivo** (fuerza bruta), la **inteligencia de amenazas** (IOC), la **persistencia**, la **telemetría avanzada de Windows** (R21–R24) y la **evasión, anti-forense y persistencia avanzada** (R25–R28), los avisos (escritorio y webhook) (análisis de `arp`, `netstat` y `/proc/net/tcp`), cabeceras de seguridad del panel y la contención (con un proceso "canario" que se crea y se finaliza dentro de la propia prueba).
+90 pruebas cubren normalización, detección regla por regla, los sensores de red y puertos, el **fabricante por MAC**, la **presencia** (reconexión/desconexión), los **accesos en vivo** (fuerza bruta), la **inteligencia de amenazas** (IOC), la **persistencia**, la **telemetría avanzada de Windows** (R21–R24), la **evasión, anti-forense y persistencia avanzada** (R25–R28), el **escaneo entrante por flujos** (R29) y la **confianza con correlación** (BAJA/MEDIA/ALTA), los avisos (escritorio y webhook) (análisis de `arp`, `netstat` y `/proc/net/tcp`), cabeceras de seguridad del panel y la contención (con un proceso "canario" que se crea y se finaliza dentro de la propia prueba).
 
 <div align="center"><img src="docs/img/pruebas-kali.png" width="640"></div>
 
