@@ -7,6 +7,8 @@ y el proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es/)
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-19
+
 ### Añadido
 
 - **Confianza y correlación (Fase 1 del IDS/IPS).** Cada alerta lleva un nivel

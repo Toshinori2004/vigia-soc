@@ -8,7 +8,7 @@
 [![Python](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/)
 [![Dependencias](https://img.shields.io/badge/dependencias-0-success.svg)](#por-qué-sin-dependencias)
 [![Plataformas](https://img.shields.io/badge/plataformas-Windows%20%7C%20Linux%20%7C%20Docker-lightgrey.svg)](#inicio-rápido)
-[![Estado](https://img.shields.io/badge/estado-beta%20(v0.7.0)-orange.svg)](CHANGELOG.md)
+[![Estado](https://img.shields.io/badge/estado-beta%20(v0.8.0)-orange.svg)](CHANGELOG.md)
 <!-- Tras publicar, reemplaza Toshinori2004 por tu usuario/organización de GitHub: -->
 <!-- [![CI](https://github.com/Toshinori2004/vigia-soc/actions/workflows/ci.yml/badge.svg)](https://github.com/Toshinori2004/vigia-soc/actions) -->
 
