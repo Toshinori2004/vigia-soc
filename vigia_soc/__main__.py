@@ -15,6 +15,7 @@ from .static_analysis import analyze_artifact, artifact_event
 from .response import export_plan
 from .server import serve
 from . import sensors
+from . import netcapture
 from . import notify
 
 DEFAULT_DB = Path('data/vigia.db')
@@ -123,6 +124,9 @@ def main(argv=None):
     vig.add_argument('--avisar-todo', action='store_true', help='avisar también de alertas MEDIA (no solo ALTA)')
     apr = sub.add_parser('aprender', help='Marca todo lo que hay ahora en tu red/equipo como "normal" (deja de avisar de ello)')
     apr.add_argument('--conocidos', default=CONOCIDOS)
+    cap = sub.add_parser('captura', help='IDS opcional: observa el tráfico TCP y detecta escaneos (necesita scapy + privilegios). Solo observa, nunca bloquea.')
+    cap.add_argument('--segundos', type=int, default=20, help='duración de la captura (por defecto 20)')
+    cap.add_argument('--limite', type=int, default=2000, help='máximo de paquetes a observar (por defecto 2000)')
     args = parser.parse_args(argv)
     try:
         if args.command == 'serve':
@@ -170,6 +174,15 @@ def main(argv=None):
                 eventos += sensors.leer_persistencia()   # persistencia nueva
                 print(resumen)
                 e, a = ingestion(db, eventos)
+            elif args.command == 'captura':
+                eventos, mensaje = netcapture.capturar(segundos=args.segundos, limite=args.limite)
+                if mensaje:
+                    print(mensaje)
+                if eventos:
+                    print(f'Observados {len(eventos)} intentos de conexión entrantes.')
+                    e, a = ingestion(db, eventos)
+                else:
+                    e, a = 0, store_alerts(db, detect(read_events(db)))
             elif args.command == 'analyze':
                 e, a = 0, store_alerts(db, detect(read_events(db)))
             elif args.command == 'summary':
