@@ -7,6 +7,20 @@ y el proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es/)
 
 ## [Unreleased]
 
+### Añadido
+
+- **Nombre de cada equipo de la red (radar «¿quién está en mi red?»).** El panel
+  (Módulo 07 / Tu red) ya identifica a los dispositivos por su nombre, no solo por
+  IP y MAC. En Windows la tabla ARP no trae el nombre, así que se resuelve aparte,
+  sin dependencias: por **DNS inverso**, por **NetBIOS** (`nbtstat`; en Linux
+  `nmblookup`), marcando el **router** como «Puerta de enlace» y añadiendo **este
+  propio equipo** (la tabla ARP no se incluye a sí misma). La MAC del equipo se
+  toma del adaptador dueño de su IP (`ipconfig /all`), no de uno virtual al azar.
+- Base OUI ampliada con fabricantes frecuentes en Perú (MitraStar, Skyworth,
+  AzureWave), para que la columna «Fabricante» se complete en más equipos de casa.
+- 15 pruebas nuevas de los analizadores de resolución de nombres (`nbtstat`/
+  `nmblookup`, puerta de enlace con línea de continuación, MAC por adaptador).
+
 ## [0.8.0] - 2026-12-19
 
 ### Añadido

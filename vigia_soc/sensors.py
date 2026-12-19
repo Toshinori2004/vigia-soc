@@ -82,6 +82,95 @@ def parse_arp(text):
     return list(vistos.values())
 
 
+# --- Nombre de cada equipo (como WiFi Guard): analizadores puros ------------
+# `arp -a` en Windows NO trae el nombre, solo IP y MAC. El nombre se resuelve
+# aparte: por DNS inverso, por NetBIOS (nbtstat/nmblookup) y marcando el router.
+# Aquí van solo los analizadores de texto (puros, probados); la resolución que
+# ejecuta comandos y consulta la red está aislada más abajo.
+def nombre_desde_nbtstat(salida):
+    """Nombre de equipo desde `nbtstat -A` (Windows) o `nmblookup -A` (Linux):
+    el nombre NetBIOS único <00>, nunca el grupo de trabajo."""
+    for linea in (salida or '').splitlines():
+        pos = linea.find('<00>')
+        if pos < 0:
+            continue
+        if 'GROUP' in linea.upper() or 'GRUPO' in linea.upper():
+            continue   # el grupo de trabajo, no el nombre del equipo
+        nombre = linea[:pos].strip()
+        if nombre and not _IPV4.fullmatch(nombre):
+            return nombre[:40]
+    return ''
+
+
+def gateway_desde_ipconfig(salida):
+    """IP del router (puerta de enlace) a partir de `ipconfig` de Windows.
+
+    El IPv4 puede ir en la misma línea o en una de continuación (con sangría,
+    sin etiqueta) debajo de una puerta de enlace IPv6: ambos casos se cubren."""
+    lineas = (salida or '').splitlines()
+    for i, linea in enumerate(lineas):
+        bajo = linea.lower()
+        if 'default gateway' not in bajo and 'puerta de enlace' not in bajo:
+            continue
+        bloque = [linea]
+        for sig in lineas[i + 1:]:
+            if sig.strip() and ':' not in sig and sig[:1] in (' ', '\t'):
+                bloque.append(sig)          # línea de continuación (sangrada)
+            else:
+                break
+        for l in bloque:
+            ips = _IPV4.findall(l)
+            if ips:
+                return ips[-1]
+    return ''
+
+
+def gateway_desde_ip_route(salida):
+    """IP del router a partir de `ip route` de Linux (línea 'default via ...')."""
+    for linea in (salida or '').splitlines():
+        if linea.strip().startswith('default'):
+            ips = _IPV4.findall(linea)
+            if ips:
+                return ips[0]
+    return ''
+
+
+def host_corto(nombre):
+    """Deja solo el nombre legible: quita el dominio DNS y el punto final. Si
+    llega una IP (DNS inverso que no resolvió un nombre), devuelve ''."""
+    if not nombre:
+        return ''
+    nombre = nombre.strip().rstrip('.')
+    if not nombre or _IPV4.fullmatch(nombre):
+        return ''
+    return nombre.split('.')[0][:40]
+
+
+def mac_desde_entero(n):
+    """Convierte el entero de `uuid.getnode()` a 'aa:bb:cc:dd:ee:ff'. Devuelve
+    '' si es una dirección aleatoria (bit multicast), no una MAC física real."""
+    if not n or (n >> 40) & 0x01:
+        return ''
+    return ':'.join(f'{(n >> (40 - 8 * i)) & 0xff:02x}' for i in range(6))
+
+
+def mac_de_ip(salida, ip):
+    """MAC del adaptador dueño de una IP, a partir de `ipconfig /all` (Windows).
+
+    Dentro de cada bloque de adaptador la 'Dirección física' precede a la
+    'Dirección IPv4', así que basta recordar la última física vista hasta dar
+    con la línea IPv4 que coincide con la IP buscada."""
+    mac_actual = ''
+    for linea in (salida or '').splitlines():
+        bajo = linea.lower()
+        if 'física' in bajo or 'physical address' in bajo:
+            mac_actual = _mac_normal(linea) or mac_actual
+        elif ip and ip in _IPV4.findall(linea) and ('ipv4' in bajo or 'ip address' in bajo):
+            if mac_actual:
+                return mac_actual
+    return ''
+
+
 # --- Análisis puro de conexiones: Windows (netstat) y Linux (/proc) ---------
 def parse_netstat(text):
     """Analiza `netstat -ano` de Windows → lista de conexiones TCP.
@@ -230,16 +319,100 @@ def barrido_arp(timeout=10):
         pass   # el barrido es un extra: si falla, seguimos con lo que haya en ARP
 
 
+# --- Resolución del nombre de cada equipo (ejecuta comandos / consulta red) --
+_CACHE_NOMBRES = {}   # mac -> nombre resuelto, durante la vida del proceso
+
+
+def _gateway():
+    """IP del router de esta red, para poder marcarlo en la lista."""
+    if _es_windows():
+        return gateway_desde_ipconfig(_ejecutar(['ipconfig']))
+    return gateway_desde_ip_route(_ejecutar(['ip', 'route']))
+
+
+def _nombre_netbios(ip):
+    """Nombre del equipo por NetBIOS (nbtstat en Windows, nmblookup en Linux)."""
+    cmd = ['nbtstat', '-A', ip] if _es_windows() else ['nmblookup', '-A', ip]
+    return nombre_desde_nbtstat(_ejecutar(cmd, timeout=3))
+
+
+def _nombre_dns_inverso(ip):
+    """Nombre del equipo por DNS inverso (PTR), sin dependencias."""
+    try:
+        return host_corto(socket.gethostbyaddr(ip)[0])
+    except (OSError, socket.herror, socket.gaierror, UnicodeError):
+        return ''
+
+
+def resolver_nombre(ip, mi_ip, gateway):
+    """Un nombre legible para un equipo de la red: este equipo, por DNS inverso,
+    por NetBIOS, o 'Puerta de enlace' si es el router. '' si no se pudo."""
+    if ip and ip == mi_ip:
+        return socket.gethostname() or 'Este equipo'
+    nombre = _nombre_dns_inverso(ip) or _nombre_netbios(ip)
+    if not nombre and ip and ip == gateway:
+        nombre = 'Puerta de enlace (router)'
+    return nombre
+
+
+def _rellenar_nombres(dispositivos):
+    """Completa d['hostname'] con un nombre resuelto para los equipos que no lo
+    traen (caso típico de Windows). Cachea por proceso para no repetir consultas
+    en cada vistazo; las consultas lentas van en paralelo y con tope de tiempo."""
+    pendientes = [d for d in dispositivos
+                  if not d.get('hostname') and d['mac'] not in _CACHE_NOMBRES]
+    if pendientes:
+        mi_ip = ip_local()
+        gateway = _gateway()
+        previo = socket.getdefaulttimeout()
+        socket.setdefaulttimeout(1.5)
+        try:
+            from concurrent.futures import ThreadPoolExecutor
+            with ThreadPoolExecutor(max_workers=16) as pool:
+                resueltos = list(pool.map(
+                    lambda d: resolver_nombre(d['ip'], mi_ip, gateway), pendientes))
+        except Exception:
+            resueltos = ['' for _ in pendientes]   # resolver es un extra: nunca tumba la foto
+        finally:
+            socket.setdefaulttimeout(previo)
+        for d, nombre in zip(pendientes, resueltos):
+            _CACHE_NOMBRES[d['mac']] = nombre
+    for d in dispositivos:
+        if not d.get('hostname') and _CACHE_NOMBRES.get(d['mac']):
+            d['hostname'] = _CACHE_NOMBRES[d['mac']]
+
+
+def este_equipo():
+    """Este propio equipo como un dispositivo más (la tabla ARP no se incluye a
+    sí misma). Devuelve None si no se puede identificar su MAC física."""
+    import uuid
+    ip = ip_local()
+    mac = ''
+    if _es_windows():
+        mac = mac_de_ip(_ejecutar(['ipconfig', '/all']), ip)   # la MAC del adaptador de ESTA ip
+    if not mac:
+        mac = mac_desde_entero(uuid.getnode())                 # respaldo multiplataforma
+    if not mac or ip.startswith('127.'):
+        return None
+    return {'ip': ip, 'mac': mac, 'hostname': socket.gethostname() or 'Este equipo'}
+
+
 def leer_dispositivos(barrido=False):
-    """Lee la tabla ARP del sistema y devuelve los dispositivos de la red.
-    Con barrido=True primero recorre la red para descubrir más equipos."""
+    """Lee la tabla ARP del sistema y devuelve los dispositivos de la red, cada
+    uno con su nombre resuelto, incluido este propio equipo. Con barrido=True
+    primero recorre la red para descubrir más equipos."""
     import os
     if barrido:
         barrido_arp()
     texto = _ejecutar(['arp', '-a'])
     if not texto and os.name != 'nt':
         texto = _ejecutar(['ip', 'neigh'])
-    return parse_arp(texto)
+    dispositivos = parse_arp(texto)
+    yo = este_equipo()
+    if yo and yo['mac'] not in {d['mac'] for d in dispositivos}:
+        dispositivos.insert(0, yo)
+    _rellenar_nombres(dispositivos)
+    return dispositivos
 
 
 def leer_conexiones():
