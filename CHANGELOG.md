@@ -44,6 +44,17 @@ y el proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es/)
   funciona igual — el núcleo sigue siendo **cero dependencias**. La
   transformación paquete→evento es una función pura y testeable sin `scapy` ni
   privilegios. 5 pruebas nuevas (`tests/test_fase3.py`); 95 en total.
+- **IPS por regla de firewall (Fase 4) — APAGADO por defecto y SUPERVISADO.**
+  Nuevo módulo `ips.py` y comandos `ips-bloquear` / `ips-desbloquear` /
+  `ips-listar`. VIGÍA-SOC **nunca bloquea solo**: no hay ningún camino automático
+  de una alerta a un bloqueo. `ips-bloquear <IP>` propone el comando exacto
+  (`netsh advfirewall` en Windows, `iptables` en Linux) y **solo lo aplica si se
+  confirma con `--si`**; sin confirmación únicamente previsualiza. Cada bloqueo
+  es **reversible** (`ips-desbloquear`) y se **registra** en `data/ips_bloqueos.json`
+  (fuera de git). La IP se valida con `ipaddress` y los comandos se ejecutan como
+  lista de argumentos, **sin shell** (anti-inyección); aplicar requiere
+  privilegios de administrador y, si faltan, no se marca como bloqueado ni se
+  registra. 9 pruebas nuevas (`tests/test_fase4.py`); 104 en total.
 
 ## [0.7.0] - 2026-12-19
 

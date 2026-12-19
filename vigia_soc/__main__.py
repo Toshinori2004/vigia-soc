@@ -16,6 +16,7 @@ from .response import export_plan
 from .server import serve
 from . import sensors
 from . import netcapture
+from . import ips as ips_mod
 from . import notify
 
 DEFAULT_DB = Path('data/vigia.db')
@@ -127,6 +128,13 @@ def main(argv=None):
     cap = sub.add_parser('captura', help='IDS opcional: observa el tráfico TCP y detecta escaneos (necesita scapy + privilegios). Solo observa, nunca bloquea.')
     cap.add_argument('--segundos', type=int, default=20, help='duración de la captura (por defecto 20)')
     cap.add_argument('--limite', type=int, default=2000, help='máximo de paquetes a observar (por defecto 2000)')
+    ipb = sub.add_parser('ips-bloquear', help='IPS SUPERVISADO: bloquea una IP entrante en el firewall (reversible). Sin --si solo PREVISUALIZA; VIGÍA-SOC nunca bloquea solo.')
+    ipb.add_argument('ip', help='IP a bloquear')
+    ipb.add_argument('--si', action='store_true', help='CONFIRMA y aplica el bloqueo (necesita privilegios de administrador)')
+    ipd = sub.add_parser('ips-desbloquear', help='Revierte un bloqueo del IPS. Sin --si solo previsualiza.')
+    ipd.add_argument('ip', help='IP a desbloquear')
+    ipd.add_argument('--si', action='store_true', help='CONFIRMA y revierte el bloqueo (necesita privilegios)')
+    sub.add_parser('ips-listar', help='Muestra los bloqueos de firewall vigentes aplicados por VIGÍA-SOC')
     args = parser.parse_args(argv)
     try:
         if args.command == 'serve':
@@ -135,6 +143,29 @@ def main(argv=None):
         if args.command == 'fim-baseline':
             n = baseline(args.folder, args.baseline)
             print(f'Línea base guardada: {n} archivos. Mantenerla protegida y fuera del directorio analizado.')
+            return 0
+        if args.command == 'ips-listar':
+            vigentes = ips_mod.listar()
+            if not vigentes:
+                print('Sin bloqueos activos. VIGÍA-SOC nunca bloquea solo; usa «ips-bloquear <IP> --si».')
+            else:
+                print(f'Bloqueos de firewall vigentes ({len(vigentes)}):')
+                for b in vigentes:
+                    print(f'  - {b["ip"]}  (desde {b.get("fecha", "?")}, {b.get("plataforma", "?")})')
+            return 0
+        if args.command in ('ips-bloquear', 'ips-desbloquear'):
+            accion = ips_mod.bloquear if args.command == 'ips-bloquear' else ips_mod.desbloquear
+            try:
+                plan = accion(args.ip, confirmado=args.si)
+            except ValueError as ex:
+                print(f'ERROR: {ex}', file=sys.stderr)
+                return 1
+            print('Comando(s) de firewall:')
+            for c in plan['comandos']:
+                print('  ' + ' '.join(c))
+            print(plan['mensaje'])
+            if not plan['ejecutado'] and not args.si:
+                print('(Añade --si para confirmar y aplicar. Requiere privilegios de administrador.)')
             return 0
         if args.command == 'aprender':
             Path(args.conocidos).unlink(missing_ok=True)

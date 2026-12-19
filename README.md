@@ -74,8 +74,9 @@ VIGÍA-SOC nace como proyecto educativo y crece como herramienta de cibersegurid
 - 🔔 **Notificaciones** aunque el panel esté cerrado: aviso de **escritorio** (local) y **webhook opcional** (p. ej. [ntfy.sh](https://ntfy.sh) para que te llegue al **celular**, también fuera de casa).
 - 🖥️ **Panel web local** (`127.0.0.1`) de solo lectura: métricas, mapa de fases, severidad, **dispositivos de tu red**, **puertos de tu equipo** y consola de alertas con trazabilidad.
 - 🛡️ **Contención manual** de procesos (*human-in-the-loop*): selección + confirmación, con PIDs del sistema protegidos.
+- 🚧 **IPS por regla de firewall — apagado por defecto y supervisado:** `vigia_soc` **nunca bloquea solo**. `ips-bloquear <IP>` propone el comando exacto (`netsh`/`iptables`) y solo lo aplica si confirmas con `--si`; cada bloqueo es **reversible** (`ips-desbloquear`) y queda registrado. La IP se valida (sin shell, anti-inyección) y aplicar requiere privilegios de administrador.
 - 🔬 **Análisis estático** de artefactos codificados (Base64/XOR/hex, entropía, **AST** sin `exec`/`eval`, extracción de IOC).
-- 🧪 **95 pruebas** automáticas (unittest) que corren igual en **Windows, Linux y Docker**.
+- 🧪 **104 pruebas** automáticas (unittest) que corren igual en **Windows, Linux y Docker**.
 - 🐳 **Reproducible con Docker**; imagen pequeña y determinista.
 - 📦 **Cero dependencias de terceros en el núcleo** — solo la biblioteca estándar de Python. La única dependencia opcional es `scapy`, exclusiva del comando `captura`; sin ella todo lo demás funciona igual.
 
@@ -134,6 +135,9 @@ python -m vigia_soc <comando> [--db data/vigia.db]
 | `vigilar [--panel] [--intervalo 60] [--webhook URL]` | **Vigilancia continua** de tu red y tus puertos; **avisa** en escritorio (y al celular con `--webhook`). |
 | `aprender` | Marca lo actual (dispositivos y puertos) como **normal** para dejar de avisar de ello. |
 | `captura [--segundos 20] [--limite 2000]` | **IDS opcional**: observa el tráfico TCP y detecta escaneos (incl. media apertura). Necesita `scapy` + privilegios; **solo observa, nunca bloquea**. |
+| `ips-bloquear <IP> [--si]` | **IPS supervisado**: propone bloquear una IP en el firewall; sin `--si` solo **previsualiza** (nunca bloquea solo). Reversible y registrado. |
+| `ips-desbloquear <IP> [--si]` | Revierte un bloqueo del IPS. |
+| `ips-listar` | Muestra los bloqueos de firewall vigentes aplicados por VIGÍA-SOC. |
 | `ingest <archivo.jsonl>` | Importa eventos recolectados (con autorización). |
 | `analyze` | Reevalúa las reglas sobre la base existente. |
 | `summary` | Resumen de métricas en JSON. |
@@ -223,7 +227,7 @@ El operador selecciona el proceso y confirma; la función de contención protege
 python -m unittest discover -s tests -v
 ```
 
-95 pruebas cubren normalización, detección regla por regla, los sensores de red y puertos, la **captura opcional de paquetes** (transformación pura paquete→evento y degradación sin `scapy`), el **fabricante por MAC**, la **presencia** (reconexión/desconexión), los **accesos en vivo** (fuerza bruta), la **inteligencia de amenazas** (IOC), la **persistencia**, la **telemetría avanzada de Windows** (R21–R24), la **evasión, anti-forense y persistencia avanzada** (R25–R28), el **escaneo entrante por flujos** (R29) y la **confianza con correlación** (BAJA/MEDIA/ALTA), los avisos (escritorio y webhook) (análisis de `arp`, `netstat` y `/proc/net/tcp`), cabeceras de seguridad del panel y la contención (con un proceso "canario" que se crea y se finaliza dentro de la propia prueba).
+104 pruebas cubren normalización, detección regla por regla, los sensores de red y puertos, la **captura opcional de paquetes** (transformación pura paquete→evento y degradación sin `scapy`), el **fabricante por MAC**, la **presencia** (reconexión/desconexión), los **accesos en vivo** (fuerza bruta), la **inteligencia de amenazas** (IOC), la **persistencia**, la **telemetría avanzada de Windows** (R21–R24), la **evasión, anti-forense y persistencia avanzada** (R25–R28), el **escaneo entrante por flujos** (R29) y la **confianza con correlación** (BAJA/MEDIA/ALTA), los avisos (escritorio y webhook) (análisis de `arp`, `netstat` y `/proc/net/tcp`), cabeceras de seguridad del panel y la contención (con un proceso "canario" que se crea y se finaliza dentro de la propia prueba).
 
 <div align="center"><img src="docs/img/pruebas-kali.png" width="640"></div>
 
