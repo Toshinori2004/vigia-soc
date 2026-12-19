@@ -16,6 +16,11 @@ def generate():
     # Fase 1: reconocimiento observable en firewall ficticio.
     for i in range(8):
         emit(i/10, 'port_probe', 'network', src_ip='198.51.100.33', dst_ip='10.10.0.15', dst_port=20+i)
+    # Fase 1 (sensor pasivo de red, v0.8): escaneo ENTRANTE por flujos — un mismo
+    # origen externo toca varios puertos de este equipo (R29).
+    for i in range(7):
+        emit(0.5 + i/8, 'inbound_connection', 'linux', src_ip='198.51.100.77',
+             dst_port=20+i, details={'servicio': ''})
     # Fase 2: armamento. La red no lo observa, pero el artefacto capturado sí se
     # puede analizar estáticamente (Sesión 5). El analizador se ejecuta de verdad
     # sobre una muestra ficticia e inerte; su contenido NUNCA se ejecuta.
