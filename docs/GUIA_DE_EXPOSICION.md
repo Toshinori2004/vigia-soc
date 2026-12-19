@@ -13,7 +13,7 @@
 5. Ejecutar `python -m vigia_soc inspect lab/muestra_codificada.b64.txt`: decodificar el artefacto y leer el informe forense **sin ejecutarlo** (regla de oro, Sesión 5).
 6. Abrir una alerta y mostrar el **plan de respuesta sugerido** (contención y seguimiento); recalcar que requiere aprobación humana y que el motor no ejecuta acciones. Ejecutar `python -m vigia_soc respond` para exportar `data/plan_respuesta.md`.
 7. Enseñar el código `detection.py`, `static_analysis.py` y `response.py`, donde se ven las reglas, los umbrales, el uso de `ast.parse` y los playbooks.
-8. Ejecutar `python -m unittest discover -s tests -v` (104 pruebas) y luego `python -m vigia_soc export data/alertas.csv`.
+8. Ejecutar `python -m unittest discover -s tests -v` (119 pruebas) y luego `python -m vigia_soc export data/alertas.csv`.
 9. Mostrar `collectors/linux_auth.sh` y `collectors/windows_events.ps1` como interoperabilidad real de Bash, PowerShell y Python.
 
 **Preguntas probables:**

@@ -143,5 +143,132 @@ class MemoriaYFoto(unittest.TestCase):
                 self.assertEqual(nuevos[0]['details']['mac'], '11:22:33:44:55:66')
 
 
+NBTSTAT_WIN = '''
+Interface: 192.168.1.10
+
+        NetBIOS Remote Machine Name Table
+
+   Name               Type         Status
+   ---------------------------------------------
+   DESKTOP-9A7KPLZ<00>  UNIQUE      Registered
+   WORKGROUP      <00>  GROUP       Registered
+   DESKTOP-9A7KPLZ<20>  UNIQUE      Registered
+
+   MAC Address = 50-BB-B5-00-11-22
+'''
+
+NBTSTAT_ES = '''
+        Tabla de nombres NetBIOS de equipo remoto
+
+   Nombre             Tipo         Estado
+   ---------------------------------------------
+   LAPTOP-OFICINA <00>  ÚNICO       Registrado
+   GRUPO_TRABAJO  <00>  GRUPO       Registrado
+'''
+
+NMBLOOKUP_LIN = '''Looking up status of 192.168.1.23
+\tRASPBERRYPI    <00> -         M <ACTIVE>
+\tWORKGROUP      <00> - <GROUP> M <ACTIVE>
+'''
+
+IPCONFIG_ES = '''
+Adaptador de LAN inalámbrica Wi-Fi:
+
+   Sufijo DNS específico para la conexión. . : lan
+   Dirección IPv4. . . . . . . . . . . . . . : 192.168.1.10
+   Máscara de subred . . . . . . . . . . . . : 255.255.255.0
+   Puerta de enlace predeterminada . . . . . : 192.168.1.1
+'''
+
+IPCONFIG_EN = '''
+   IPv4 Address. . . . . . . . . . . : 192.168.1.10
+   Default Gateway . . . . . . . . . : 192.168.1.254
+'''
+
+IP_ROUTE = '''default via 192.168.1.1 dev wlan0 proto dhcp metric 600
+192.168.1.0/24 dev wlan0 proto kernel scope link src 192.168.1.10'''
+
+# Caso real de Windows en español: el IPv4 del router va en la línea de
+# continuación (con sangría), debajo de la puerta de enlace IPv6.
+IPCONFIG_ES_V6 = '''
+Adaptador de LAN inalámbrica Wi-Fi:
+
+   Dirección IPv4. . . . . . . . . . . . . . : 192.168.1.7
+   Máscara de subred . . . . . . . . . . . . : 255.255.255.0
+   Puerta de enlace predeterminada . . . . . : fe80::1%7
+                                               192.168.1.1
+
+Adaptador de Ethernet:
+   Puerta de enlace predeterminada . . . . . :
+'''
+
+
+IPCONFIG_ALL = '''
+Adaptador de Ethernet vEthernet (Hyper-V):
+   Dirección física. . . . . . . . . . . . . : 00-15-5D-01-02-03
+   Dirección IPv4. . . . . . . . . . . . . . : 172.20.1.1(Preferido)
+
+Adaptador de LAN inalámbrica Wi-Fi:
+   Dirección física. . . . . . . . . . . . . : 50-BB-B5-00-11-22
+   DHCP habilitado . . . . . . . . . . . . . : sí
+   Dirección IPv4. . . . . . . . . . . . . . : 192.168.1.7(Preferido)
+   Puerta de enlace predeterminada . . . . . : 192.168.1.1
+'''
+
+
+class ResolucionNombres(unittest.TestCase):
+    def test_mac_de_ip_elige_el_adaptador_correcto(self):
+        self.assertEqual(sensors.mac_de_ip(IPCONFIG_ALL, '192.168.1.7'), '50:bb:b5:00:11:22')
+        self.assertEqual(sensors.mac_de_ip(IPCONFIG_ALL, '172.20.1.1'), '00:15:5d:01:02:03')
+
+    def test_mac_de_ip_sin_coincidencia(self):
+        self.assertEqual(sensors.mac_de_ip(IPCONFIG_ALL, '10.0.0.9'), '')
+
+    def test_oui_reconoce_router_y_tv_de_isp(self):
+        from vigia_soc import oui
+        self.assertIn('MitraStar', oui.fabricante('44:3b:14:00:11:22'))
+        self.assertIn('Skyworth', oui.fabricante('30:f9:47:00:11:22'))
+
+    def test_nbtstat_windows_toma_el_nombre_unique(self):
+        self.assertEqual(sensors.nombre_desde_nbtstat(NBTSTAT_WIN), 'DESKTOP-9A7KPLZ')
+
+    def test_nbtstat_ignora_el_grupo_de_trabajo(self):
+        self.assertEqual(sensors.nombre_desde_nbtstat(NBTSTAT_ES), 'LAPTOP-OFICINA')
+
+    def test_nmblookup_linux(self):
+        self.assertEqual(sensors.nombre_desde_nbtstat(NMBLOOKUP_LIN), 'RASPBERRYPI')
+
+    def test_nbtstat_sin_tabla_devuelve_vacio(self):
+        self.assertEqual(sensors.nombre_desde_nbtstat('Host not found.'), '')
+        self.assertEqual(sensors.nombre_desde_nbtstat(''), '')
+
+    def test_gateway_ipconfig_espanol(self):
+        self.assertEqual(sensors.gateway_desde_ipconfig(IPCONFIG_ES), '192.168.1.1')
+
+    def test_gateway_ipconfig_ingles(self):
+        self.assertEqual(sensors.gateway_desde_ipconfig(IPCONFIG_EN), '192.168.1.254')
+
+    def test_gateway_ipconfig_ipv4_en_linea_de_continuacion(self):
+        self.assertEqual(sensors.gateway_desde_ipconfig(IPCONFIG_ES_V6), '192.168.1.1')
+
+    def test_gateway_ip_route_linux(self):
+        self.assertEqual(sensors.gateway_desde_ip_route(IP_ROUTE), '192.168.1.1')
+
+    def test_mac_desde_entero_formatea(self):
+        self.assertEqual(sensors.mac_desde_entero(0x8c3bad2e1f04), '8c:3b:ad:2e:1f:04')
+
+    def test_mac_desde_entero_aleatoria_es_vacia(self):
+        # uuid.getnode() con el bit multicast = dirección inventada, no física.
+        self.assertEqual(sensors.mac_desde_entero(0x010000000000), '')
+
+    def test_host_corto_quita_dominio(self):
+        self.assertEqual(sensors.host_corto('android-de-sala.lan.'), 'android-de-sala')
+        self.assertEqual(sensors.host_corto('DESKTOP'), 'DESKTOP')
+
+    def test_host_corto_rechaza_una_ip(self):
+        self.assertEqual(sensors.host_corto('192.168.1.5'), '')
+        self.assertEqual(sensors.host_corto(''), '')
+
+
 if __name__ == '__main__':
     unittest.main()

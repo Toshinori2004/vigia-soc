@@ -95,6 +95,10 @@ OUI = {
     '08:00:27': 'VirtualBox', '52:54:00': 'QEMU/KVM',
     # Realtek (tarjetas de red genéricas)
     '00:e0:4c': 'Realtek',
+    # Equipos frecuentes en hogares de Perú (routers de ISP, TVs, Wi-Fi integrado)
+    '44:3b:14': 'MitraStar (router)',
+    '30:f9:47': 'Skyworth (TV)',
+    '50:bb:b5': 'AzureWave (Wi-Fi)',
 }
 
 

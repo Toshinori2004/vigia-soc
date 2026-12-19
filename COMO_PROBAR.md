@@ -80,7 +80,7 @@ ninguna de esas acciones, solo las sugiere.
 python -m unittest discover -s tests -v
 ```
 
-Deben pasar las **104 pruebas** (`OK`). Incluyen una que demuestra, con un archivo
+Deben pasar las **119 pruebas** (`OK`). Incluyen una que demuestra, con un archivo
 centinela, que el analizador nunca ejecuta el artefacto.
 
 ---
