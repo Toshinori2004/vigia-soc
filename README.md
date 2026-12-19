@@ -1,6 +1,6 @@
 <div align="center">
 
-# VIGÍA-SOC
+<img src="docs/img/vigia-logo.png" alt="VIGÍA-SOC" width="440"/>
 
 ### Centro de Operaciones de Seguridad (SOC) con detección explicable y mapeo a la Cyber Kill Chain
 
