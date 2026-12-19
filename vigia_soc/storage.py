@@ -17,7 +17,8 @@ CREATE TABLE IF NOT EXISTS alerts (
  id TEXT PRIMARY KEY, rule_id TEXT NOT NULL, phase INTEGER NOT NULL,
  severity TEXT NOT NULL, title TEXT NOT NULL, host TEXT NOT NULL,
  timestamp TEXT NOT NULL, summary TEXT NOT NULL, recommendation TEXT NOT NULL,
- evidence TEXT NOT NULL, simulated INTEGER NOT NULL
+ evidence TEXT NOT NULL, simulated INTEGER NOT NULL,
+ confianza TEXT NOT NULL DEFAULT 'MEDIA'
 );
 CREATE INDEX IF NOT EXISTS idx_alerts_phase ON alerts(phase);
 '''
@@ -28,7 +29,15 @@ def connect(db):
     conn = sqlite3.connect(str(db), timeout=15)
     conn.row_factory = sqlite3.Row
     conn.executescript(SCHEMA)
+    _migrar(conn)
     return conn
+
+def _migrar(conn):
+    """Añade columnas nuevas a bases de datos ya existentes (sin perder datos)."""
+    cols = {r['name'] for r in conn.execute('PRAGMA table_info(alerts)')}
+    if 'confianza' not in cols:
+        with conn:
+            conn.execute("ALTER TABLE alerts ADD COLUMN confianza TEXT NOT NULL DEFAULT 'MEDIA'")
 
 def store_events(conn, events):
     total = 0
@@ -88,10 +97,11 @@ def store_alerts(conn, alerts):
     with conn:
         for a in alerts:
             before = conn.total_changes
-            conn.execute('INSERT OR IGNORE INTO alerts VALUES (?,?,?,?,?,?,?,?,?,?,?)',
+            conn.execute('INSERT OR IGNORE INTO alerts VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',
                 (a['id'], a['rule_id'], a['phase'], a['severity'], a['title'],
                  a['host'], a['timestamp'], a['summary'], a['recommendation'],
-                 json.dumps(a['evidence']), int(a['simulated'])))
+                 json.dumps(a['evidence']), int(a['simulated']),
+                 a.get('confianza', 'MEDIA')))
             added += conn.total_changes - before
     return added
 
@@ -102,9 +112,11 @@ def read_alerts(conn, limit=200):
 def stats(conn):
     phases = [dict(r) for r in conn.execute('SELECT phase,COUNT(*) n FROM alerts GROUP BY phase')]
     severities = [dict(r) for r in conn.execute('SELECT severity,COUNT(*) n FROM alerts GROUP BY severity')]
+    confianzas = [dict(r) for r in conn.execute('SELECT confianza,COUNT(*) n FROM alerts GROUP BY confianza')]
     kinds = [dict(r) for r in conn.execute('SELECT kind,COUNT(*) n FROM events GROUP BY kind ORDER BY n DESC')]
     total_events = conn.execute('SELECT COUNT(*) FROM events').fetchone()[0]
     hosts = conn.execute('SELECT COUNT(DISTINCT host) FROM events').fetchone()[0]
     demo_count = conn.execute('SELECT COUNT(*) FROM events WHERE simulated=1').fetchone()[0]
     return {'events': total_events, 'alerts': sum(s['n'] for s in severities), 'hosts': hosts,
-            'simulated_events': demo_count, 'phases': phases, 'severities': severities, 'kinds': kinds}
+            'simulated_events': demo_count, 'phases': phases, 'severities': severities,
+            'confianzas': confianzas, 'kinds': kinds}
