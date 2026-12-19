@@ -2,15 +2,17 @@
 """Fabricante de un dispositivo a partir de su MAC (base OUI local, offline).
 
 El prefijo de 3 bytes de una MAC (el "OUI") lo asigna la IEEE a cada fabricante.
-Aquí incluimos una base CURADA de prefijos frecuentes en casa (routers, móviles,
-PCs, consolas, IoT), suficiente para reconocer la mayoría de equipos domésticos
-sin pedir nada a internet. Es una cobertura PARCIAL y honesta: si el prefijo no
-está, devolvemos "Desconocido"; no inventamos el fabricante.
+Se consulta primero una tabla CURADA (nombres cortos y con pista de rol para los
+equipos domésticos más comunes) y, si no está, la **base OUI completa de la IEEE**
+empaquetada en `oui_ieee.tsv` (~40.000 fabricantes), de modo que casi cualquier
+equipo se identifica solo, sin pedir nada a internet. Si aun así no aparece,
+devolvemos "Desconocido": nunca inventamos el fabricante.
 
 Además detectamos las **MAC aleatorias** (bit "administrada localmente"): los
 móviles modernos las usan por privacidad, así que una MAC así no identifica al
 fabricante real y lo decimos con claridad.
 """
+from pathlib import Path
 
 # Prefijo OUI (3 bytes, minúsculas con dos puntos) -> fabricante.
 OUI = {
@@ -102,6 +104,25 @@ OUI = {
 }
 
 
+_IEEE = None   # base IEEE completa, cargada de forma perezosa en el primer uso
+
+
+def _cargar_ieee():
+    """Carga (una vez) la base OUI completa de la IEEE desde oui_ieee.tsv."""
+    global _IEEE
+    if _IEEE is None:
+        _IEEE = {}
+        try:
+            with Path(__file__).with_name('oui_ieee.tsv').open(encoding='utf-8') as fh:
+                for linea in fh:
+                    pref, _, nombre = linea.rstrip('\n').partition('\t')
+                    if len(pref) == 6 and nombre:
+                        _IEEE[pref] = nombre
+        except OSError:
+            pass   # sin el fichero seguimos solo con la tabla curada
+    return _IEEE
+
+
 def fabricante(mac):
     """Devuelve el fabricante probable de una MAC, o un texto honesto si no se
     puede saber. Nunca inventa: desconocido -> 'Desconocido'."""
@@ -116,8 +137,11 @@ def fabricante(mac):
     except ValueError:
         return ''
     prefijo = ':'.join(partes[:3])
-    if prefijo in OUI:
+    if prefijo in OUI:                       # tabla curada: nombre corto con rol
         return OUI[prefijo]
+    ieee = _cargar_ieee().get(''.join(partes[:3]))
+    if ieee:                                 # base IEEE completa (offline)
+        return ieee
     if primer_byte & 0x02:
         return 'MAC aleatoria (privacidad del dispositivo)'
     return 'Desconocido'

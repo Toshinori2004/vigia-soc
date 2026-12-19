@@ -20,8 +20,15 @@ class Fabricante(unittest.TestCase):
         self.assertIn('aleatoria', oui.fabricante('a2:00:11:22:33:44').lower())
 
     def test_desconocido_y_basura(self):
-        self.assertEqual(oui.fabricante('00:00:0f:11:22:33'), 'Desconocido')  # global, no en tabla
+        # Un OUI global SIN asignar en la IEEE sigue siendo desconocido.
+        self.assertEqual(oui.fabricante('fc:ff:ff:11:22:33'), 'Desconocido')
         self.assertEqual(oui.fabricante('xx'), '')
+
+    def test_base_ieee_completa(self):
+        # Un fabricante que NO está en la tabla curada se resuelve por la base
+        # IEEE completa empaquetada (cobertura tipo WiFi Guard).
+        self.assertIn('Cisco', oui.fabricante('00:00:0c:ab:cd:ef'))
+        self.assertIn('Skyworth', oui.fabricante('30:f9:47:de:ad:01'))
 
 
 class AuthLogLinux(unittest.TestCase):

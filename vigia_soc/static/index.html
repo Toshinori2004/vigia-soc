@@ -2,29 +2,120 @@
 <html lang="es"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/>
 <title>VIGÍA-SOC | Centro de operaciones de seguridad</title><link rel="icon" type="image/png" href="/brand/vigia-emblem.png"/><link rel="stylesheet" href="/dashboard.css"/></head>
 <body>
-<header class="header">
- <div class="identity"><div class="emblem"><img src="/brand/vigia-emblem.png" alt="VIGÍA-SOC" width="52" height="52"/></div><div><div class="eyebrow">CENTRO DE OPERACIONES DE SEGURIDAD</div>
- <h1>VIGÍA<span>-SOC</span><small> / CYBER KILL CHAIN</small></h1><p>Detección explicable · Trazabilidad de evidencia · Arquitectura defensiva</p></div></div>
- <div class="header-right"><div class="signal"><i></i> MOTOR OPERATIVO</div><div class="clock" id="clock">--:--:-- UTC</div><div class="mono faint">v0.8 · localhost · respuesta manual</div></div>
-</header>
-<main>
- <div class="toolbar"><div class="toolbar-left"><span class="pill"><b class="dot"></b> MOTOR DE CORRELACIÓN</span><span class="pill muted">NO BLOQUEA AUTOMÁTICO</span><span id="dataMode" class="pill">CARGANDO...</span></div><div class="toolbar-actions"><button id="scanNow" class="refresh primary" type="button">⟳ ANALIZAR AHORA</button><button id="refresh" class="refresh" type="button">↻ ACTUALIZAR DATOS</button></div></div>
- <details class="containment" id="containment"><summary>Contención — finalizar un proceso (acción manual)</summary><div class="containment-body"><select id="killSelect"><option value="">Selecciona un proceso…</option></select><button id="killBtn" class="danger" type="button">Finalizar proceso</button><span id="killMsg" class="containment-msg"></span></div><p class="containment-note">Acción real sobre este equipo, con confirmación. Finaliza solo el proceso que elijas; un falso positivo puede cerrar una aplicación legítima. Algunos procesos del sistema requieren ejecutar como administrador.</p></details>
- <section class="metrics" id="metrics"><div class="metric skeleton">Cargando métricas...</div></section>
- <section class="top-grid"><article class="panel chain"><div class="panel-head"><div><div class="pretitle">MÓDULO 01 / CONTEXTO DEL ATAQUE</div><h2>Cyber Kill Chain <span>— mapa de detección</span></h2></div><div class="tag">7 FASES</div></div>
-  <div class="stage-grid" id="stages"></div><div class="disclaimer">La fase 2 (armamento) no se observa con telemetría de red; se cubre mediante análisis estático de artefactos capturados (módulo de ofuscación, Sesión 5), solo cuando se dispone del artefacto. Una coincidencia es una hipótesis, no una confirmación de intrusión.</div></article>
- <article class="panel side"><div class="panel-head"><div><div class="pretitle">MÓDULO 02 / CLASIFICACIÓN</div><h2>Severidad <span>de alertas</span></h2></div></div><div class="severity-list" id="severities"></div>
- <div class="mini-title">TECNOLOGÍAS INTEGRADAS</div><div class="technology"><div><div class="tech-left"><span class="tech-ico cyan"><img src="/brand/tech-1.png" alt="" class="pack-ico"/></span><strong class="cyan">PYTHON</strong></div><small>Normalización · SQLite · Detección</small></div><div><div class="tech-left"><span class="tech-ico green"><img src="/brand/tech-2.png" alt="" class="pack-ico"/></span><strong class="green">BASH</strong></div><small>Auth.log · grep · automatización</small></div><div><div class="tech-left"><span class="tech-ico violet"><img src="/brand/tech-3.png" alt="" class="pack-ico"/></span><strong class="violet">POWERSHELL</strong></div><small>Event Log · telemetría Windows</small></div></div></article></section>
- <section class="mid-grid"><article class="panel process"><div class="panel-head"><div><div class="pretitle">MÓDULO 03 / PIPELINE DE DATOS</div><h2>Arquitectura <span>y funcionamiento</span></h2></div></div><div class="pipeline"><div><span class="pipe-ico"><img src="/brand/pipe-1.png" alt="" class="pack-ico"/></span>01<span>RECOLECCIÓN</span><small>Bash / PowerShell / JSONL</small></div><b>→</b><div><span class="pipe-ico"><img src="/brand/pipe-2.png" alt="" class="pack-ico"/></span>02<span>NORMALIZACIÓN</span><small>Esquema + SHA-256</small></div><b>→</b><div><span class="pipe-ico"><img src="/brand/pipe-3.png" alt="" class="pack-ico"/></span>03<span>DETECCIÓN</span><small>Reglas y correlación</small></div><b>→</b><div><span class="pipe-ico"><img src="/brand/pipe-4.png" alt="" class="pack-ico"/></span>04<span>ALERTAS</span><small>SQLite + evidencia</small></div></div></article>
- <article class="panel graph"><div class="panel-head"><div><div class="pretitle">MÓDULO 04 / VOLUMEN</div><h2>Eventos <span>por categoría</span></h2></div></div><div id="kinds" class="kinds"></div></article></section>
- <section class="panel alert-panel" id="sec-dispositivos"><div class="panel-head"><div><div class="pretitle">MÓDULO 07 / TU RED</div><h2>Dispositivos <span>conectados a tu red</span></h2></div><div class="tag">RADAR</div></div>
- <div class="table-scroll"><table><thead><tr><th>ESTADO</th><th>DIRECCIÓN IP</th><th>MAC (identidad)</th><th>FABRICANTE</th><th>NOMBRE / ETIQUETA</th></tr></thead><tbody id="devices"></tbody></table></div><p class="table-foot" id="footerDevices">Equipos que ve VIGÍA-SOC en tu red local. Si aparece uno como NUEVO y no lo reconoces, podría ser un intruso en tu WiFi.</p></section>
- <section class="panel alert-panel" id="sec-puertos"><div class="panel-head"><div><div class="pretitle">MÓDULO 08 / TU EQUIPO</div><h2>Puertos y conexiones <span>de tu equipo</span></h2></div><div class="tag">EXPOSICIÓN</div></div>
- <div class="table-scroll"><table><thead><tr><th>PUERTO</th><th>SERVICIO</th><th>EXPOSICIÓN</th><th>SITUACIÓN</th></tr></thead><tbody id="ports"></tbody></table></div><p class="table-foot" id="footerPorts">Puertos abiertos en tu equipo y quién está conectado a ellos. "Expuesto a la red" significa que otros equipos podrían alcanzarlo.</p></section>
- <section class="panel alert-panel" id="sec-alertas"><div class="panel-head"><div><div class="pretitle">MÓDULO 05 / INVESTIGACIÓN</div><h2>Consola de alertas <span>con trazabilidad</span></h2></div><div class="filters"><input id="search" aria-label="Buscar alertas" placeholder="Buscar host, evento, regla..."/><select id="severity" aria-label="Filtrar severidad"><option value="">Todas las severidades</option><option>ALTA</option><option>MEDIA</option></select><select id="phase" aria-label="Filtrar fase"><option value="">Todas las fases</option><option value="1">01 · Reconocimiento</option><option value="2">02 · Armamento</option><option value="3">03 · Entrega</option><option value="4">04 · Explotación</option><option value="5">05 · Instalación</option><option value="6">06 · Comando y control</option><option value="7">07 · Acciones sobre objetivos</option></select></div></div>
- <div class="table-scroll"><table><thead><tr><th>HORA (UTC)</th><th>REGLA</th><th>SEVERIDAD</th><th>FASE</th><th>HOST</th><th>HALLAZGO / EVIDENCIA</th></tr></thead><tbody id="alerts"></tbody></table></div><p class="table-foot" id="footerAlert">Selecciona un hallazgo para ver su evidencia y la acción sugerida.</p></section>
- <section class="panel alert-panel" id="sec-eventos"><div class="panel-head"><div><div class="pretitle">MÓDULO 06 / TELEMETRÍA</div><h2>Registro de eventos <span>procesados</span></h2></div><div class="filters"><input id="evsearch" aria-label="Buscar eventos" placeholder="Buscar host, tipo, proceso, IP..."/><select id="evkind" aria-label="Filtrar tipo"><option value="">Todos los tipos</option></select></div></div>
- <div class="table-scroll"><table><thead><tr><th>HORA (UTC)</th><th>TIPO</th><th>ORIGEN</th><th>HOST</th><th>DETALLE</th></tr></thead><tbody id="events"></tbody></table></div><p class="table-foot" id="footerEvents">Cargando eventos...</p></section>
- <footer><div>◈ VIGÍA-SOC · Centro de Operaciones de Seguridad</div><div>Detección ≠ confirmación · Respuesta siempre supervisada</div></footer>
-</main>
+<div class="app">
+  <!-- ============ MENÚ LATERAL ============ -->
+  <aside class="side">
+    <div class="side-brand"><img src="/brand/vigia-emblem.png" alt="VIGÍA-SOC" width="40" height="40"/><div><b>VIGÍA<span>-SOC</span></b><small>Centro de operaciones</small></div></div>
+    <nav class="nav" id="nav">
+      <div class="nav-group">Operación</div>
+      <a class="nav-item active" data-v="resumen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/></svg><span>Resumen</span></a>
+      <a class="nav-item nav-alert" data-v="alertas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg><span>Alertas</span><b class="nav-badge" id="navAlerts">0</b></a>
+      <a class="nav-item" data-v="killchain"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M4 12h16M4 17h10"/></svg><span>Kill Chain</span></a>
+      <div class="nav-group">Activos</div>
+      <a class="nav-item" data-v="red"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg><span>Tu red</span><b class="nav-badge" id="navDevices">0</b></a>
+      <a class="nav-item" data-v="puertos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M7 4v5"/></svg><span>Puertos</span></a>
+      <a class="nav-item" data-v="eventos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span>Eventos</span></a>
+      <div class="nav-group">Acción</div>
+      <a class="nav-item" data-v="respuesta"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg><span>Respuesta</span></a>
+      <a class="nav-item" data-v="reportes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg><span>Reportes</span></a>
+      <a class="nav-item" data-v="ajustes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 13a7.9 7.9 0 0 0 0-2l2-1.5-2-3.4-2.3 1a8 8 0 0 0-1.7-1l-.4-2.6h-4l-.4 2.6a8 8 0 0 0-1.7 1l-2.3-1-2 3.4 2 1.5a7.9 7.9 0 0 0 0 2l-2 1.5 2 3.4 2.3-1a8 8 0 0 0 1.7 1l.4 2.6h4l.4-2.6a8 8 0 0 0 1.7-1l2.3 1 2-3.4z"/></svg><span>Ajustes</span></a>
+    </nav>
+    <div class="side-foot"><div class="signal"><i></i> MOTOR OPERATIVO</div><div class="clock" id="clock">--:--:-- UTC</div><div class="mono faint" id="verline">localhost · respuesta manual</div></div>
+  </aside>
+
+  <!-- ============ CONTENIDO ============ -->
+  <div class="main">
+    <header class="topbar">
+      <div class="topbar-id"><div class="crumb" id="crumb">Operación / Resumen</div><h1 id="vtitle">Resumen operativo</h1></div>
+      <div class="topbar-right">
+        <div class="pills"><span class="pill"><b class="dot"></b> MOTOR DE CORRELACIÓN</span><span class="pill muted">NO BLOQUEA AUTOMÁTICO</span><span id="dataMode" class="pill">CARGANDO…</span></div>
+        <div class="actions"><button id="scanNow" class="refresh primary" type="button">⟳ ANALIZAR AHORA</button><button id="refresh" class="refresh" type="button">↻ ACTUALIZAR</button></div>
+      </div>
+    </header>
+
+    <main class="content">
+
+      <!-- RESUMEN -->
+      <section class="view show" id="view-resumen">
+        <section class="metrics" id="metrics"><div class="metric skeleton">Cargando métricas…</div></section>
+        <div class="grid-2">
+          <article class="panel"><div class="panel-head"><div><div class="pretitle">Clasificación</div><h2>Severidad <span>de alertas</span></h2></div></div><div class="severity-list" id="severities"></div>
+            <div class="disclaimer">Una coincidencia es una hipótesis, no una confirmación de intrusión. La confianza solo sube por correlación real entre reglas de la misma máquina.</div></article>
+          <article class="panel"><div class="panel-head"><div><div class="pretitle">Volumen</div><h2>Eventos <span>por categoría</span></h2></div></div><div id="kinds" class="kinds"></div></article>
+        </div>
+      </section>
+
+      <!-- ALERTAS -->
+      <section class="view" id="view-alertas">
+        <section class="panel alert-panel"><div class="panel-head"><div><div class="pretitle">Investigación</div><h2>Consola de alertas <span>con trazabilidad</span></h2></div><div class="filters"><input id="search" aria-label="Buscar alertas" placeholder="Buscar host, evento, regla…"/><select id="severity" aria-label="Filtrar severidad"><option value="">Todas las severidades</option><option>ALTA</option><option>MEDIA</option></select><select id="phase" aria-label="Filtrar fase"><option value="">Todas las fases</option><option value="1">01 · Reconocimiento</option><option value="2">02 · Armamento</option><option value="3">03 · Entrega</option><option value="4">04 · Explotación</option><option value="5">05 · Instalación</option><option value="6">06 · Comando y control</option><option value="7">07 · Acciones sobre objetivos</option></select></div></div>
+        <div class="table-scroll"><table><thead><tr><th>HORA (UTC)</th><th>REGLA</th><th>SEVERIDAD</th><th>FASE</th><th>HOST</th><th>HALLAZGO / EVIDENCIA</th></tr></thead><tbody id="alerts"></tbody></table></div><p class="table-foot" id="footerAlert">Selecciona un hallazgo para ver su evidencia y la acción sugerida.</p></section>
+      </section>
+
+      <!-- KILL CHAIN -->
+      <section class="view" id="view-killchain">
+        <article class="panel"><div class="panel-head"><div><div class="pretitle">Contexto del ataque</div><h2>Cyber Kill Chain <span>— mapa de detección</span></h2></div><div class="tag">7 FASES</div></div>
+          <div class="stage-grid" id="stages"></div><div class="disclaimer">La fase 2 (armamento) no se observa con telemetría de red; se cubre mediante análisis estático de artefactos capturados (módulo de ofuscación, Sesión 5), solo cuando se dispone del artefacto. Una coincidencia es una hipótesis, no una confirmación de intrusión.</div></article>
+        <article class="panel"><div class="panel-head"><div><div class="pretitle">Pipeline de datos</div><h2>Arquitectura <span>y funcionamiento</span></h2></div></div><div class="pipeline"><div><span class="pipe-ico"><img src="/brand/pipe-1.png" alt="" class="pack-ico"/></span>01<span>RECOLECCIÓN</span><small>Bash / PowerShell / JSONL</small></div><b>→</b><div><span class="pipe-ico"><img src="/brand/pipe-2.png" alt="" class="pack-ico"/></span>02<span>NORMALIZACIÓN</span><small>Esquema + SHA-256</small></div><b>→</b><div><span class="pipe-ico"><img src="/brand/pipe-3.png" alt="" class="pack-ico"/></span>03<span>DETECCIÓN</span><small>Reglas y correlación</small></div><b>→</b><div><span class="pipe-ico"><img src="/brand/pipe-4.png" alt="" class="pack-ico"/></span>04<span>ALERTAS</span><small>SQLite + evidencia</small></div></div>
+          <div class="mini-title">TECNOLOGÍAS INTEGRADAS</div><div class="technology"><div><div class="tech-left"><span class="tech-ico cyan"><img src="/brand/tech-1.png" alt="" class="pack-ico"/></span><strong class="cyan">PYTHON</strong></div><small>Normalización · SQLite · Detección</small></div><div><div class="tech-left"><span class="tech-ico green"><img src="/brand/tech-2.png" alt="" class="pack-ico"/></span><strong class="green">BASH</strong></div><small>Auth.log · grep · automatización</small></div><div><div class="tech-left"><span class="tech-ico violet"><img src="/brand/tech-3.png" alt="" class="pack-ico"/></span><strong class="violet">POWERSHELL</strong></div><small>Event Log · telemetría Windows</small></div></div></article>
+      </section>
+
+      <!-- TU RED -->
+      <section class="view" id="view-red">
+        <section class="panel alert-panel"><div class="panel-head"><div><div class="pretitle">Módulo · Tu red</div><h2>Dispositivos <span>conectados a tu red</span></h2></div><div class="tag">RADAR</div></div>
+        <div class="table-scroll"><table><thead><tr><th>ESTADO</th><th>DIRECCIÓN IP</th><th>MAC (identidad)</th><th>FABRICANTE</th><th>NOMBRE / ETIQUETA</th></tr></thead><tbody id="devices"></tbody></table></div><p class="table-foot" id="footerDevices">Equipos que ve VIGÍA-SOC en tu red local. Si aparece uno como NUEVO y no lo reconoces, podría ser un intruso en tu WiFi.</p></section>
+      </section>
+
+      <!-- PUERTOS -->
+      <section class="view" id="view-puertos">
+        <section class="panel alert-panel"><div class="panel-head"><div><div class="pretitle">Módulo · Tu equipo</div><h2>Puertos y conexiones <span>de tu equipo</span></h2></div><div class="tag">EXPOSICIÓN</div></div>
+        <div class="table-scroll"><table><thead><tr><th>PUERTO</th><th>SERVICIO</th><th>EXPOSICIÓN</th><th>SITUACIÓN</th></tr></thead><tbody id="ports"></tbody></table></div><p class="table-foot" id="footerPorts">Puertos abiertos en tu equipo y quién está conectado a ellos. "Expuesto a la red" significa que otros equipos podrían alcanzarlo.</p></section>
+      </section>
+
+      <!-- EVENTOS -->
+      <section class="view" id="view-eventos">
+        <section class="panel alert-panel"><div class="panel-head"><div><div class="pretitle">Telemetría</div><h2>Registro de eventos <span>procesados</span></h2></div><div class="filters"><input id="evsearch" aria-label="Buscar eventos" placeholder="Buscar host, tipo, proceso, IP…"/><select id="evkind" aria-label="Filtrar tipo"><option value="">Todos los tipos</option></select></div></div>
+        <div class="table-scroll"><table><thead><tr><th>HORA (UTC)</th><th>TIPO</th><th>ORIGEN</th><th>HOST</th><th>DETALLE</th></tr></thead><tbody id="events"></tbody></table></div><p class="table-foot" id="footerEvents">Cargando eventos…</p></section>
+      </section>
+
+      <!-- RESPUESTA -->
+      <section class="view" id="view-respuesta">
+        <div class="grid-2">
+          <article class="panel"><div class="panel-head"><div><div class="pretitle">Acción manual</div><h2>Contención <span>— finalizar un proceso</span></h2></div></div>
+            <div class="containment-body"><select id="killSelect"><option value="">Selecciona un proceso…</option></select><button id="killBtn" class="danger" type="button">Finalizar proceso</button><span id="killMsg" class="containment-msg"></span></div>
+            <p class="containment-note">Acción real sobre este equipo, con confirmación. Finaliza solo el proceso que elijas; un falso positivo puede cerrar una aplicación legítima. Algunos procesos del sistema requieren ejecutar como administrador.</p></article>
+          <article class="panel"><div class="panel-head"><div><div class="pretitle">Cómo responde VIGÍA-SOC</div><h2>Respuesta <span>supervisada</span></h2></div></div>
+            <ul class="bullets"><li>El motor <b>nunca ejecuta acciones por su cuenta</b>: detecta y recomienda.</li><li>Cada alerta trae su <b>plan de respuesta sugerido</b> (contención reversible + seguimiento). Ábrela en <b>Alertas</b> para verlo.</li><li>El bloqueo por firewall (IPS) viene <b>apagado</b> y, si se activa, solo sugiere; nunca bloquea en línea sin tu aprobación.</li></ul></article>
+        </div>
+      </section>
+
+      <!-- REPORTES -->
+      <section class="view" id="view-reportes">
+        <div class="grid-2">
+          <article class="panel"><div class="panel-head"><div><div class="pretitle">Exportar</div><h2>Evidencia</h2></div></div>
+            <div class="export-list">
+              <button class="refresh" type="button" data-export="alertas">⬇ Alertas (CSV)</button>
+              <button class="refresh" type="button" data-export="dispositivos">⬇ Inventario de dispositivos (CSV)</button>
+              <button class="refresh" type="button" data-export="eventos">⬇ Eventos (CSV)</button>
+              <button class="refresh primary" type="button" data-export="imprimir">🖶 Imprimir informe (PDF)</button>
+            </div>
+            <p class="table-foot">La exportación se arma en tu propio navegador a partir del último análisis; nada sale de tu equipo.</p></article>
+          <article class="panel"><div class="panel-head"><div><div class="pretitle">Resumen</div><h2>Último análisis</h2></div></div>
+            <dl class="kv" id="reportSummary"><dt>Estado</dt><dd>Cargando…</dd></dl></article>
+        </div>
+      </section>
+
+      <!-- AJUSTES -->
+      <section class="view" id="view-ajustes">
+        <div class="grid-2">
+          <article class="panel"><div class="panel-head"><div><div class="pretitle">Configuración del motor</div><h2>Estado <span>actual</span></h2></div></div>
+            <dl class="kv" id="settingsInfo"><dt>Cargando…</dt><dd></dd></dl></article>
+          <article class="panel"><div class="panel-head"><div><div class="pretitle">Seguridad</div><h2>Acciones <span>supervisadas</span></h2></div></div>
+            <ul class="bullets"><li><b>Bloqueo por firewall (IPS):</b> apagado por defecto y supervisado. Se activa por línea de comandos; nunca bloquea en línea sin aprobación.</li><li><b>Barrido de red:</b> activado — recorre tu subred para descubrir equipos.</li><li><b>Captura de tráfico (IDS):</b> opcional (<span class="mono">python -m vigia_soc captura</span>); requiere scapy y privilegios. Solo observa.</li></ul></article>
+        </div>
+      </section>
+
+    </main>
+    <footer class="foot-legal"><div>◈ VIGÍA-SOC · Centro de Operaciones de Seguridad</div><div>Detección ≠ confirmación · Respuesta siempre supervisada</div></footer>
+  </div>
+</div>
 <script src="/dashboard.js"></script></body></html>
