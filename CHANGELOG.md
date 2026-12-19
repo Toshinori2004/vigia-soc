@@ -7,7 +7,23 @@ y el proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es/)
 
 ## [Unreleased]
 
-- (añade aquí tus cambios en curso)
+### Añadido
+
+- **Confianza y correlación (Fase 1 del IDS/IPS).** Cada alerta lleva un nivel
+  de confianza **BAJA / MEDIA / ALTA** que acota el «límite honesto» de la regla
+  sin inventar certeza:
+  - Sube a **ALTA** por correlación real entre reglas de la misma máquina (±15 min):
+    escaneo (R01) corroborado por autenticación/servicio nuevo/conexión entrante;
+    servicio expuesto (R13) con conexión entrante (R14); volumen (R10) con
+    beaconing (R05); exclusión de antivirus (R27) junto a persistencia o descarga
+    en memoria; etc.
+  - **R03** se gradúa por el *contenido* del comando (`-EncodedCommand` o *cradle*
+    de descarga en memoria → ALTA; solo la cadena Ofimática→shell → MEDIA).
+  - **Lista de permitidos** opcional y local (`data/allowlist.json`): escáneres e
+    IP de gestión conocidas no elevan la confianza. Si no existe, se trabaja sin ella.
+  - La confianza se persiste (nueva columna en SQLite, con migración automática),
+    se muestra en el panel (insignia en cada alerta y en el detalle) y se expone en
+    `/api/status`. 9 pruebas nuevas (`tests/test_confianza.py`).
 
 ## [0.7.0] - 2026-12-19
 

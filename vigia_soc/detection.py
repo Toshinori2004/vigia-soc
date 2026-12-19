@@ -53,11 +53,28 @@ _R22_TOKENS = ('downloadstring', 'downloadfile', 'downloaddata', 'net.webclient'
                'reflection.assembly', '::load(', '-encodedcommand')
 
 
+# --- Confianza: acota el «límite honesto» sin inventar certeza --------------
+# BAJA : la señal sola suele ser benigna (escaneo autorizado, equipo invitado).
+# MEDIA: indicio razonable, sin corroborar.
+# ALTA : el contenido es inequívoco, o varias señales se corroboran (correlación).
+CONFIANZA_NIVELES = ('ALTA', 'MEDIA', 'BAJA')
+_CONF_BAJA = frozenset({'R01', 'R12', 'R16', 'R17'})
+_CONF_ALTA = frozenset({'R08', 'R09', 'R11', 'R18', 'R19', 'R20',
+                        'R21', 'R22', 'R23', 'R24', 'R25', 'R26', 'R28'})
+
+def _base_conf(rule):
+    if rule in _CONF_ALTA:
+        return 'ALTA'
+    if rule in _CONF_BAJA:
+        return 'BAJA'
+    return 'MEDIA'
+
+
 def _tokens_en(texto, tokens):
     t = (texto or '').lower()
     return [k for k in tokens if k in t]
 
-def alert(rule, evidence, summary, key=None):
+def alert(rule, evidence, summary, key=None, confianza=None):
     phase, severity, title, recommendation = RULES[rule]
     evidence = sorted(evidence, key=lambda e: (e['timestamp'], e['id']))
     ids = [e['id'] for e in evidence]
@@ -66,6 +83,7 @@ def alert(rule, evidence, summary, key=None):
             'phase': phase, 'severity': severity, 'title': title,
             'host': evidence[0]['host'], 'timestamp': evidence[-1]['timestamp'],
             'summary': summary, 'recommendation': recommendation,
+            'confianza': confianza or _base_conf(rule),
             'evidence': ids, 'simulated': all(e['simulated'] for e in evidence)}
 
 def windows(events, kind, group_keys, minutes, minimum, predicate=lambda e: True, key_fn=None):
@@ -85,9 +103,71 @@ def windows(events, kind, group_keys, minutes, minimum, predicate=lambda e: True
                 yield key, selected
                 last_alert_end = right
 
-def detect(events, iocs=None):
+def _cargar_allowlist(ruta='data/allowlist.json'):
+    """Lista opcional de permitidos (local, nunca se publica): escáneres e IP de
+    gestión conocidas. Si no existe, no pasa nada: se trabaja sin ella."""
+    try:
+        with open(ruta, encoding='utf-8') as f:
+            datos = json.load(f)
+        return datos if isinstance(datos, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _correlacionar(alertas, events, allowlist):
+    """Ajusta la confianza con evidencia real: baja la de orígenes autorizados y
+    sube a ALTA la de señales que se corroboran entre sí (misma máquina, ±15 min).
+    Nunca inventa certeza; solo reordena lo que ya se detectó."""
+    por_id = {e['id']: e for e in events}
+    ev_de = lambda a: [por_id[i] for i in a['evidence'] if i in por_id]
+    src_ips = lambda a: {e['src_ip'] for e in ev_de(a) if e.get('src_ip')}
+    puertos = lambda a: {e['dst_port'] for e in ev_de(a) if e.get('dst_port')}
+    scanners = set(allowlist.get('escaneres_autorizados', [])) | set(allowlist.get('ips_gestion', []))
+    gestion = set(allowlist.get('ips_gestion', []))
+    no_subir = set()
+    for a in alertas:
+        if a['rule_id'] == 'R01' and src_ips(a) & scanners:
+            a['confianza'] = 'BAJA'
+            no_subir.add(a['id'])
+        elif a['rule_id'] == 'R14' and src_ips(a) & gestion:
+            a['confianza'] = 'BAJA'
+            no_subir.add(a['id'])
+    por_host = defaultdict(list)
+    for a in alertas:
+        por_host[a['host']].append(a)
+    def subir(a):
+        if a['id'] not in no_subir:
+            a['confianza'] = 'ALTA'
+    ventana = timedelta(minutes=15)
+    for grupo in por_host.values():
+        reglas = {a['rule_id'] for a in grupo}
+        for a in grupo:
+            r, t = a['rule_id'], parse_time(a['timestamp'])
+            cerca = lambda S: any(b['rule_id'] in S and b['id'] not in no_subir
+                                  and abs(parse_time(b['timestamp']) - t) <= ventana
+                                  for b in grupo if b is not a)
+            if r == 'R01' and cerca({'R07', 'R08', 'R14', 'R15', 'R20', 'R23'}):
+                subir(a)
+            elif r == 'R13' and any(b['rule_id'] == 'R14' and b['id'] not in no_subir and (puertos(b) & puertos(a)) for b in grupo):
+                subir(a)
+            elif r == 'R14' and a['id'] not in no_subir and any(b['rule_id'] == 'R13' and (puertos(b) & puertos(a)) for b in grupo):
+                subir(a)
+            elif r == 'R12' and any(b['rule_id'] == 'R14' and b['id'] not in no_subir and (src_ips(b) & src_ips(a)) for b in grupo):
+                subir(a)
+            elif r == 'R10' and 'R05' in reglas:
+                subir(a)
+            elif r == 'R05' and 'R10' in reglas:
+                subir(a)
+            elif r == 'R27' and cerca({'R20', 'R21', 'R22', 'R26'}):
+                subir(a)
+    return alertas
+
+
+def detect(events, iocs=None, allowlist=None):
     if iocs is None:
         iocs = _ioc.cargar()
+    if allowlist is None:
+        allowlist = _cargar_allowlist()
     events = sorted(events, key=lambda e: (e['timestamp'], e['id']))
     result = []
     for (host, ip), items in windows(events, 'port_probe', ('host','src_ip'), 5, 6,
@@ -102,7 +182,13 @@ def detect(events, iocs=None):
             e['details'].get('encoded_command') is True or
             (e['parent_process'].lower().rsplit('\\',1)[-1] in ('winword.exe', 'excel.exe') and
              e['process'].lower().rsplit('\\',1)[-1] in ('powershell.exe', 'pwsh.exe', 'cmd.exe'))):
-            result.append(alert('R03', [e], f'Proceso {e["process"]} iniciado desde {e["parent_process"] or "padre desconocido"}; revisar contexto.'))
+            # El contenido manda: comando codificado o «cradle» de descarga = ALTA;
+            # solo la cadena Office→shell, sin indicio en la línea de comandos = MEDIA.
+            cmd03 = e['details'].get('cmdline', '')
+            inequivoco = (e['details'].get('encoded_command') is True
+                          or _tokens_en(cmd03, _R21_TOKENS) or _tokens_en(cmd03, _R22_TOKENS))
+            result.append(alert('R03', [e], f'Proceso {e["process"]} iniciado desde {e["parent_process"] or "padre desconocido"}; revisar contexto.',
+                                 confianza='ALTA' if inequivoco else 'MEDIA'))
         if e['kind'] in ('scheduled_task_created', 'cron_modified'):
             result.append(alert('R04', [e], f'Evento de persistencia potencial en {e["host"]}: {e["kind"]}.'))
         if e['kind'] == 'file_change' and e['details'].get('integrity_changed') is True:
@@ -216,4 +302,5 @@ def detect(events, iocs=None):
                 break
     # Fase 2 (Armamento): la telemetría de red no la observa, pero cuando se dispone
     # del artefacto capturado, el análisis estático (R11, Sesión 5) aporta una señal.
-    return list({a['id']: a for a in result}.values())
+    alertas = list({a['id']: a for a in result}.values())
+    return _correlacionar(alertas, events, allowlist)

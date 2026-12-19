@@ -175,6 +175,30 @@ python -m vigia_soc <comando> [--db data/vigia.db]
 
 La columna de la fase **orienta el triage**, no es una verdad forense.
 
+### Confianza y correlación — cómo se acota el «límite honesto»
+
+Cada alerta lleva un nivel de **confianza** que mide —sin inventar certeza— cuánto respalda la evidencia a la hipótesis:
+
+| Nivel | Significado |
+|---|---|
+| **BAJA** | La señal sola suele ser benigna (un escaneo autorizado, un equipo invitado). |
+| **MEDIA** | Indicio razonable, aún sin corroborar. |
+| **ALTA** | El contenido es inequívoco, o **varias señales se corroboran** entre sí. |
+
+La confianza **sube solo con correlación real** (misma máquina, ±15 min) y **baja con listas de permitidos**. Así el límite honesto se encoge cuando hay evidencia y se mantiene honesto cuando no la hay. Ejemplos:
+
+- **R01** (escaneo) nace **BAJA**; si va seguido de fallos de autenticación, un servicio nuevo o una conexión entrante en el mismo equipo, sube a **ALTA**. Si el origen está en tu lista de escáneres autorizados, se queda en **BAJA**.
+- **R03** (Ofimática→PowerShell) es **MEDIA** por la sola cadena de procesos, pero **ALTA** si el comando trae `-EncodedCommand` o un *cradle* de descarga en memoria.
+- **R13** (servicio expuesto) sube a **ALTA** cuando hay además una **conexión entrante** real a ese mismo puerto (R14).
+
+**Lista de permitidos (opcional, local, nunca se publica):** crea `data/allowlist.json` con las IP que no deben elevar la confianza:
+
+```json
+{ "escaneres_autorizados": ["192.168.1.10"], "ips_gestion": ["192.168.1.1"] }
+```
+
+Si el archivo no existe, VIGÍA-SOC funciona igual (sin lista).
+
 ## Arquitectura
 
 <div align="center"><img src="docs/img/arquitectura.png" width="420"></div>
