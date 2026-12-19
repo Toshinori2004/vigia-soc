@@ -49,6 +49,9 @@ class Handler(BaseHTTPRequestHandler):
             data = (STATIC / target).read_bytes()
             mime = 'text/html' if target.endswith('html') else ('text/css' if target.endswith('css') else 'text/javascript')
             self.write_headers(f'{mime}; charset=utf-8')
+        elif path == '/brand/vigia-emblem.png':
+            data = (STATIC / 'brand' / 'vigia-emblem.png').read_bytes()
+            self.write_headers('image/png')
         else:
             self.send_error(404, 'No encontrado')
             return
