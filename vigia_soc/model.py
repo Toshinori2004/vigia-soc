@@ -9,7 +9,8 @@ KINDS = frozenset({'auth_failure', 'auth_success', 'port_probe', 'email_attachme
     'process_start', 'scheduled_task_created', 'cron_modified', 'net_connection',
     'file_change', 'bulk_write', 'outbound_transfer', 'encoded_payload',
     'net_device', 'port_listening', 'inbound_connection', 'persistence',
-    'powershell_script', 'account_change', 'defense_status'})
+    'powershell_script', 'account_change', 'defense_status',
+    'log_cleared', 'autorun', 'av_exclusion', 'wmi_persistence'})
 SOURCES = frozenset({'linux', 'windows', 'network', 'email', 'fim', 'lab'})
 
 class ValidationError(ValueError):

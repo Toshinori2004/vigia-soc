@@ -33,7 +33,11 @@ RULES = {
  'R21': (4, 'ALTA', 'Proceso con indicios de descarga o ejecución en memoria', 'Revisar el programa y su línea de comandos; una descarga directa desde internet o la carga de código en memoria es una técnica común de malware. Aislar el equipo si no lo reconoces.'),
  'R22': (4, 'ALTA', 'PowerShell ofuscado (indicio de código malicioso)', 'Revisar el registro de PowerShell de ese equipo: la ofuscación y la descarga en memoria se usan para evadir el antivirus. Correlacionar con el proceso que lo lanzó.'),
  'R23': (5, 'ALTA', 'Cuenta de usuario nueva o elevación a administrador', 'Confirmar si tú creaste la cuenta o diste permisos de administrador; si no, puede ser un intento de mantener el acceso o escalar privilegios.'),
- 'R24': (7, 'ALTA', 'Defensa de seguridad desactivada (antivirus o firewall)', 'Se refiere a Microsoft Defender y al Firewall de Windows: si usas otro antivirus o firewall de otra marca, es normal verlos apagados. Si no, reactívalos: tenerlos apagados es una técnica de evasión; verifica quién y por qué los desactivó.')
+ 'R24': (7, 'ALTA', 'Defensa de seguridad desactivada (antivirus o firewall)', 'Se refiere a Microsoft Defender y al Firewall de Windows: si usas otro antivirus o firewall de otra marca, es normal verlos apagados. Si no, reactívalos: tenerlos apagados es una técnica de evasión; verifica quién y por qué los desactivó.'),
+ 'R25': (7, 'ALTA', 'Borrado de registros de eventos (anti-forense)', 'Alguien limpió el registro de eventos de Windows. Borrar los logs es una técnica para eliminar rastros tras un ataque. Confirma si fue un mantenimiento autorizado; si no, investiga qué pasó en ese equipo justo antes del borrado.'),
+ 'R26': (5, 'ALTA', 'Nueva entrada de arranque automático sospechosa', 'Un programa quedó configurado para ejecutarse solo al iniciar sesión (clave Run del registro) con indicios de abuso (ruta temporal, LOLBin o PowerShell codificado). Es una técnica de persistencia típica de malware; verifica si la creaste tú y, si no, elimínala e investiga el archivo.'),
+ 'R27': (7, 'MEDIA', 'Exclusión de antivirus configurada', 'Microsoft Defender tiene una ruta, extensión o proceso excluido del análisis. Puede ser legítima (si tú la configuraste), pero los atacantes añaden exclusiones para que su malware no sea detectado. Confirma que la exclusión es tuya y conocida.'),
+ 'R28': (5, 'ALTA', 'Persistencia por suscripción de eventos WMI', 'Existe una suscripción de eventos WMI que ejecuta un comando o script. Es una técnica de persistencia sigilosa y avanzada (sobrevive a reinicios y es poco visible). Verifica si es tuya; si no la reconoces, elimínala e investiga el comando asociado.')
 }
 
 # Indicios fuertes de descarga/ejecución en memoria en una línea de comandos (R21).
@@ -170,6 +174,23 @@ def detect(events, iocs=None):
         if e['kind'] == 'defense_status' and e['details'].get('desactivado') is True:
             que = e['details'].get('que', 'una protección')
             result.append(alert('R24', [e], f'En {e["host"]} está desactivado: {que}. Apagar el antivirus o el firewall es una técnica de evasión; conviene reactivarlo.', key=f'R24|{e["host"]}|{que}'))
+        # R25 — Borrado de registros de eventos (anti-forense).
+        if e['kind'] == 'log_cleared':
+            reg = e['details'].get('registro', 'un registro')
+            result.append(alert('R25', [e], f'Se borró el registro de eventos «{reg}» en {e["host"]}. Limpiar los logs sirve para eliminar rastros; confirma si fue un mantenimiento autorizado.', key=f'R25|{e["host"]}|{reg}|{e["timestamp"]}'))
+        # R26 — Nueva entrada de arranque automático con indicios sospechosos.
+        if e['kind'] == 'autorun' and e['details'].get('sospechoso') is True:
+            d = e['details']
+            result.append(alert('R26', [e], f'Arranque automático sospechoso en {e["host"]}: «{d.get("nombre", "?")}» → {d.get("comando", "")[:120]} ({d.get("ubicacion", "Run")}). Verifica si lo creaste tú.', key=f'R26|{e["host"]}|{d.get("ubicacion")}|{d.get("nombre")}'))
+        # R27 — Exclusión de antivirus configurada (posible evasión).
+        if e['kind'] == 'av_exclusion':
+            d = e['details']
+            ruta = d.get('ruta', '?')
+            result.append(alert('R27', [e], f'Microsoft Defender tiene una exclusión en {e["host"]}: {d.get("tipo", "ruta")} «{ruta}». Las exclusiones pueden usarse para ocultar malware; confirma si la pusiste tú.', key=f'R27|{e["host"]}|{d.get("tipo")}|{ruta}'))
+        # R28 — Persistencia por suscripción de eventos WMI.
+        if e['kind'] == 'wmi_persistence':
+            d = e['details']
+            result.append(alert('R28', [e], f'Persistencia por WMI en {e["host"]}: consumidor «{d.get("nombre", "?")}» → {d.get("comando", "")[:120]}. La suscripción de eventos WMI es una técnica de persistencia sigilosa; verifica si es tuya.', key=f'R28|{e["host"]}|{d.get("nombre")}'))
     for (host, ip), items in windows(events, 'auth_failure', ('host','src_ip'), 10, 5,
                                     lambda e: bool(e['src_ip'])):
         result.append(alert('R07', items, f'Cinco o más fallos de autenticación desde {ip} en {host} (10 minutos).'))

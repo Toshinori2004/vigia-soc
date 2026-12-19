@@ -11,6 +11,10 @@
    - Servicios recien instalados (registro System, evento 7045): posible persistencia.
    - Cuentas nuevas o agregadas a Administradores (registro Seguridad, 4720/4728/4732; requiere admin).
    - Estado de las defensas: antivirus en tiempo real (Microsoft Defender) y firewall.
+   - Borrado de registros de eventos (Seguridad 1102, System 104): indicio anti-forense.
+   - Arranque automatico sospechoso (claves Run/RunOnce del registro): posible persistencia.
+   - Exclusiones de Microsoft Defender (Get-MpPreference): posible evasion.
+   - Persistencia por suscripcion de eventos WMI (root\subscription): tecnica sigilosa.
   No ejecuta ni bloquea nada. Revisa el JSONL antes de compartirlo (contiene datos del equipo).
   Nota: 4104 solo trae datos si el "Script Block Logging" esta activado; 4720/4728/4732
   requieren privilegios de administrador. Si falta permiso o registro, esa seccion se omite sin fallar.
@@ -223,6 +227,100 @@ try {
   Write-Ev @{
     timestamp = $nowUtc; source = 'windows'; kind = 'defense_status'; host = $hostName; simulated = $false
     details = @{ desactivado = [bool]$desact; que = [string]$queTxt; antivirus = [bool](-not $avOff); firewall = [bool]($fwOff.Count -eq 0) }
+  }
+} catch { }
+
+# ---------- 9) Borrado de registros de eventos (anti-forense) ----------
+# 1102 = se borro el registro de Seguridad; 104 = se borro un registro (System).
+# Leer Seguridad requiere admin; si falta, esa parte se omite sin fallar.
+try {
+  foreach ($pair in @(,@('Security',1102)) + @(,@('System',104))) {
+    try {
+      foreach ($ev in (Get-WinEvent -FilterHashtable @{LogName=$pair[0]; Id=$pair[1]; StartTime=(Get-Date).AddHours(-24)} -MaxEvents 20 -ErrorAction Stop)) {
+        Write-Ev @{
+          timestamp = $ev.TimeCreated.ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
+          source = 'windows'; kind = 'log_cleared'; host = $hostName; simulated = $false
+          details = @{ registro = [string]$pair[0]; ev = [int]$pair[1] }
+        }
+      }
+    } catch { }
+  }
+} catch { }
+
+# ---------- 10) Arranque automatico (Run/RunOnce) con indicios sospechosos ----------
+# Filtro ESTRECHO a proposito: solo se marca lo que parece abuso (LOLBins, rutas
+# transitorias como Temp/Descargas/Public, o PowerShell codificado). Las entradas
+# legitimas (apps en Archivos de programa, etc.) NO se reportan, para evitar
+# falsos positivos. Las claves de HKCU no requieren administrador.
+try {
+  $lol = '(?i)\b(mshta|regsvr32|certutil|bitsadmin|wscript|cscript|rundll32)\b'
+  $trans = '(?i)(\\Temp\\|\\Downloads\\|\\Users\\Public\\|\\AppData\\Local\\Temp\\)'
+  $encPS = '(?i)(powershell|pwsh).*\s[-/]e(nc(odedcommand)?)?\b'
+  $keys = @(
+    @('HKCU','HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'),
+    @('HKCU','HKCU:\Software\Microsoft\Windows\CurrentVersion\RunOnce'),
+    @('HKLM','HKLM:\Software\Microsoft\Windows\CurrentVersion\Run'),
+    @('HKLM','HKLM:\Software\Microsoft\Windows\CurrentVersion\RunOnce')
+  )
+  foreach ($k in $keys) {
+    try {
+      $item = Get-ItemProperty -Path $k[1] -ErrorAction Stop
+      foreach ($prop in $item.PSObject.Properties) {
+        if ($prop.Name -like 'PS*') { continue }
+        $val = [string]$prop.Value
+        if (-not $val) { continue }
+        if (($val -match $lol) -or ($val -match $trans) -or ($val -match $encPS)) {
+          $valShort = if ($val.Length -gt 200) { $val.Substring(0,200) } else { $val }
+          Write-Ev @{
+            timestamp = $nowUtc; source = 'windows'; kind = 'autorun'; host = $hostName; simulated = $false
+            details = @{ nombre = [string]$prop.Name; comando = $valShort; ubicacion = ($k[0] + '\...\' + (Split-Path $k[1] -Leaf)); sospechoso = $true }
+          }
+        }
+      }
+    } catch { }
+  }
+} catch { }
+
+# ---------- 11) Exclusiones de Microsoft Defender ----------
+# Una exclusion puede ser legitima (tu la pusiste) o usarse para ocultar malware.
+# Se reporta como senal MEDIA para que el analista la confirme. Se limita el total
+# para no inundar el panel si hay muchas exclusiones legitimas.
+try {
+  $pref = Get-MpPreference -ErrorAction Stop
+  $exCount = 0
+  foreach ($grupo in @(@('ruta', $pref.ExclusionPath), @('extension', $pref.ExclusionExtension), @('proceso', $pref.ExclusionProcess))) {
+    foreach ($valor in @($grupo[1])) {
+      if ($exCount -ge 25) { break }
+      $v = [string]$valor
+      if (-not $v) { continue }
+      $exCount++
+      $vs = if ($v.Length -gt 200) { $v.Substring(0,200) } else { $v }
+      Write-Ev @{
+        timestamp = $nowUtc; source = 'windows'; kind = 'av_exclusion'; host = $hostName; simulated = $false
+        details = @{ tipo = [string]$grupo[0]; ruta = [string]$vs }
+      }
+    }
+  }
+} catch { }
+
+# ---------- 12) Persistencia por suscripcion de eventos WMI ----------
+# Lectura pura del namespace root\subscription. Hay muy pocas suscripciones
+# legitimas; se omite la de Windows por defecto ("SCM Event Log Consumer").
+try {
+  foreach ($c in @(Get-CimInstance -Namespace 'root/subscription' -ClassName '__EventConsumer' -ErrorAction Stop)) {
+    $nombre = [string]$c.Name
+    if ($nombre -eq 'SCM Event Log Consumer') { continue }
+    $cmd = ''
+    if     ($c.PSObject.Properties['CommandLineTemplate']) { $cmd = [string]$c.CommandLineTemplate }
+    elseif ($c.PSObject.Properties['ScriptText'])          { $cmd = [string]$c.ScriptText }
+    elseif ($c.PSObject.Properties['ExecutablePath'])      { $cmd = [string]$c.ExecutablePath }
+    $cmdShort = if ($cmd.Length -gt 200) { $cmd.Substring(0,200) } else { $cmd }
+    $clase = ''
+    try { $clase = [string]$c.CimClass.CimClassName } catch { }
+    Write-Ev @{
+      timestamp = $nowUtc; source = 'windows'; kind = 'wmi_persistence'; host = $hostName; simulated = $false
+      details = @{ nombre = $nombre; comando = $cmdShort; clase = $clase }
+    }
   }
 } catch { }
 

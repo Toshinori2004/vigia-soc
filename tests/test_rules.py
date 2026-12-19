@@ -18,7 +18,7 @@ from vigia_soc import static_analysis as sa
 from vigia_soc import response as resp
 
 EXPECTED_RULES = {'R01', 'R02', 'R03', 'R04', 'R05', 'R06', 'R07', 'R08', 'R09', 'R10', 'R11',
-                  'R21', 'R22', 'R23', 'R24'}
+                  'R21', 'R22', 'R23', 'R24', 'R25', 'R26', 'R27', 'R28'}
 
 
 class SafetyAndDetectionTests(unittest.TestCase):
