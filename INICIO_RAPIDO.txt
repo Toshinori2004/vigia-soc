@@ -14,12 +14,14 @@ KALI LINUX / UBUNTU:
   3. Ejecuta ./iniciar_linux.sh
   4. Abre http://127.0.0.1:8765
 
-El panel abre con una base sintética incluida: 47 eventos / 11 alertas (7 fases).
+El panel abre con una base sintética incluida: 62 eventos / 20 alertas (7 fases).
 Para repetir el motor: python -m vigia_soc demo (o python3 en Linux)
 Para analizar un artefacto codificado (Sesion 5): python -m vigia_soc inspect lab/muestra_codificada.b64.txt
 Para generar el plan de respuesta: python -m vigia_soc respond  (crea data/plan_respuesta.md)
-Para probar reglas: python -m unittest discover -s tests -v  (16 pruebas)
+Para probar reglas: python -m unittest discover -s tests -v  (104 pruebas)
 Para exportar CSV: python -m vigia_soc export data/alertas.csv
+Para capturar tráfico de red (opcional, requiere scapy): python -m vigia_soc captura --segundos 20
+El bloqueo por firewall (IPS) viene APAGADO y es supervisado: ver README.md
 
 EL SOFTWARE NO BLOQUEA EQUIPOS NI CONFIRMA INTRUSIONES AUTOMÁTICAMENTE.
 Lee README.md y docs/GUIA_DE_EXPOSICION.md para la sustentación.

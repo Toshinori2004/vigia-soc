@@ -80,7 +80,7 @@ ninguna de esas acciones, solo las sugiere.
 python -m unittest discover -s tests -v
 ```
 
-Deben pasar las **16 pruebas** (`OK`). Incluyen una que demuestra, con un archivo
+Deben pasar las **104 pruebas** (`OK`). Incluyen una que demuestra, con un archivo
 centinela, que el analizador nunca ejecuta el artefacto.
 
 ---
@@ -97,7 +97,7 @@ Abre en el navegador: **http://127.0.0.1:8765**
 
 En el panel:
 
-- Arriba: 47 eventos, 11 alertas, 11 reglas.
+- Arriba: 62 eventos, 20 alertas, 29 reglas.
 - Cyber Kill Chain: las 7 fases con su conteo (la fase 2 ya cubierta).
 - Baja hasta "Consola de alertas" y **haz clic en una fila** (por ejemplo la R08):
   se despliega la evidencia, la recomendación y el **plan de respuesta sugerido**.
