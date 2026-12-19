@@ -28,6 +28,18 @@
 > vivo** y el **endurecimiento del panel/BD**; esta telemetría es específica de
 > Windows (R22 exige *Script Block Logging*; R23 exige administrador).
 
+> **Actualización v0.7 (2026-12-19):** **evasión, anti-forense y persistencia
+> avanzada por PowerShell**: **borrado de registros de eventos** vía 1102/104
+> (R25), **arranque automático sospechoso** en claves `Run`/`RunOnce` con filtro
+> estrecho (R26), **exclusiones de Microsoft Defender** vía `Get-MpPreference`
+> (R27, severidad media) y **persistencia por suscripción de eventos WMI** en
+> `root\subscription`, omitiendo el consumidor por defecto de Windows (R28). Se
+> añadió un **guion de demostración para clase** (`docs/GUION_DEMOSTRACION_CLASE.md`).
+> 28 reglas, 73 pruebas. Siguen pendientes **MITRE ATT&CK**, **beaconing/C2 en
+> vivo** y el **endurecimiento del panel/BD**. Notas honestas: R25 (Seguridad) y
+> parte de R26/R28 rinden mejor con administrador; R27 puede ser una exclusión
+> legítima configurada por el usuario.
+
 ---
 
 ## 1. Veredicto rápido

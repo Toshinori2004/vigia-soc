@@ -75,6 +75,11 @@ def read_events_table(conn, limit=600):
         rec['grupo'] = det.get('grupo', '')
         rec['que'] = det.get('que', '')
         rec['desactivado'] = bool(det.get('desactivado', False))
+        rec['registro'] = det.get('registro', '')
+        rec['comando'] = det.get('comando', '')
+        rec['ubicacion'] = det.get('ubicacion', '')
+        rec['ruta'] = det.get('ruta', '')
+        rec['sospechoso'] = bool(det.get('sospechoso', False))
         out.append(rec)
     return out
 

@@ -1,3 +1,3 @@
 # SPDX-License-Identifier: Apache-2.0
 """VIGÍA-SOC: prototipo académico de detección defensiva (solo lectura)."""
-__version__ = '0.6.0'
+__version__ = '0.7.0'

@@ -9,6 +9,43 @@ y el proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es/)
 
 - (añade aquí tus cambios en curso)
 
+## [0.7.0] - 2026-12-19
+
+### Añadido
+
+- **Evasión, anti-forense y persistencia avanzada por PowerShell** (el colector
+  `collectors/windows_scan.ps1` se amplió con 4 secciones nuevas; se integran
+  solas en `escanear`, `vigilar` y el botón "Analizar ahora"). Reglas nuevas
+  mapeadas a la Cyber Kill Chain:
+  - **R25 — Borrado de registros de eventos** (fase Acciones sobre objetivos):
+    se limpió el registro de Seguridad (evento 1102) o de System (104). Técnica
+    anti-forense para borrar rastros. Leer Seguridad requiere administrador.
+  - **R26 — Nueva entrada de arranque automático sospechosa** (fase Instalación):
+    claves `Run`/`RunOnce` del registro con indicios de abuso (ruta temporal,
+    LOLBin o PowerShell codificado). Filtro estrecho para evitar falsos
+    positivos; las claves de usuario (HKCU) no requieren administrador.
+  - **R27 — Exclusión de antivirus configurada** (fase Acciones sobre objetivos):
+    rutas, extensiones o procesos excluidos de Microsoft Defender
+    (`Get-MpPreference`). Severidad media: puede ser legítima o usarse para
+    ocultar malware.
+  - **R28 — Persistencia por suscripción de eventos WMI** (fase Instalación):
+    consumidores de eventos en `root\subscription` que ejecutan un comando o
+    script. Técnica de persistencia sigilosa; se omite el consumidor por
+    defecto de Windows para no generar falsos positivos.
+- Panel: etiquetas y detalle para los eventos nuevos (`Borrado de registros`,
+  `Arranque automático`, `Exclusión de antivirus`, `Persistencia WMI`).
+- **Guion de demostración para clase** (`docs/GUION_DEMOSTRACION_CLASE.md`):
+  cómo mostrar en vivo que cada regla funciona, con comandos benignos.
+- 4 reglas nuevas (R25–R28) → **28 reglas**. 7 pruebas nuevas → **73**.
+
+### Nota honesta
+
+- R25 (registro de Seguridad) y parte de R26/R28 rinden mejor con permisos de
+  administrador; sin ellos, esas secciones se omiten sin fallar.
+- R27 puede corresponder a una exclusión legítima que tú configuraste; por eso
+  es de severidad media y pide confirmación, no afirma que haya malware.
+- Esta telemetría es específica de **Windows** (por PowerShell).
+
 ## [0.6.0] - 2026-12-16
 
 ### Añadido
@@ -165,7 +202,8 @@ Primera publicación abierta de VIGÍA-SOC.
 - Escucha solo en `127.0.0.1`; Content-Security-Policy estricta; valores del panel insertados como texto.
 - El análisis de artefactos nunca ejecuta el contenido; sin dependencias de terceros.
 
-[Unreleased]: https://github.com/Toshinori2004/vigia-soc/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/Toshinori2004/vigia-soc/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/Toshinori2004/vigia-soc/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/Toshinori2004/vigia-soc/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/Toshinori2004/vigia-soc/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/Toshinori2004/vigia-soc/compare/v0.3.0...v0.4.0
