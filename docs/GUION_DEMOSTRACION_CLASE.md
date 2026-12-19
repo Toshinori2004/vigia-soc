@@ -5,7 +5,7 @@ Este guion sirve para **mostrar en vivo, delante del profesor**, que VIGÍA-SOC
 detecta de verdad lo que dice su documentación. Hay dos formas, complementarias:
 
 - **Flujo A — Demostración total:** con un comando, VIGÍA-SOC genera telemetría
-  de ejemplo y **dispara las 28 reglas (R01–R28) y las 7 fases** de la Cyber Kill
+  de ejemplo y **dispara 20 reglas (R01–R11 y R21–R29) y las 7 fases** de la Cyber Kill
   Chain. Ideal para explicar el panel y el mapeo de fases.
 - **Flujo B — Demostración en vivo sobre tu propia PC:** ejecutas un **comando
   inofensivo** (lo que haría un atacante, pero sin daño), vuelves a analizar el
@@ -31,7 +31,7 @@ python -m vigia_soc serve
 
 Luego abre **http://127.0.0.1:8765**. Deberías ver:
 
-- **19 alertas** cubriendo **R01–R11 y R21–R28**.
+- **20 alertas** cubriendo **R01–R11 y R21–R29**.
 - Las **7 fases** de la Kill Chain en el mapa de fases.
 - Eventos legítimos que **no** se marcan como amenaza (demuestra que no es un
   detector que "chilla con todo").

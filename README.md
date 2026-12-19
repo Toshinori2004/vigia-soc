@@ -97,7 +97,7 @@ Requisito único: **Python 3.10 o superior**. No hay que instalar nada más.
 ```bash
 git clone https://github.com/Toshinori2004/vigia-soc.git
 cd vigia-soc
-python -m vigia_soc demo         # carga telemetría de demostración (47 eventos → 11 alertas)
+python -m vigia_soc demo         # carga telemetría de demostración (62 eventos → 20 alertas)
 python -m vigia_soc serve        # abre el panel en http://127.0.0.1:8765
 # …o vigila tu propia red y tu equipo en vivo:
 python -m vigia_soc vigilar --panel

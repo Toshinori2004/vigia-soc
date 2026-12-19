@@ -87,7 +87,7 @@ Para dejarlo como estaba (desactivar la auditoría), repite los `auditpol` con
 No hay que deshacer nada: la demo vive en otra base. Para mostrarla de nuevo:
 
 ```
-python3 -m vigia_soc serve          # usa data/vigia.db (47 eventos / 11 alertas)
+python3 -m vigia_soc serve          # usa data/vigia.db (62 eventos / 20 alertas)
 ```
 
 ---

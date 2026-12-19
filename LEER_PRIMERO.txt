@@ -21,7 +21,7 @@ PASOS (lo mas facil)
 
    Se abre un menu con dos opciones:
      [1] Analizar ESTA PC  -> procesos y conexiones reales del equipo
-     [2] Ver demostracion  -> datos de laboratorio (11 alertas de ejemplo)
+     [2] Ver demostracion  -> datos de laboratorio (20 alertas de ejemplo)
 
 3. Se abre tu navegador solo en:
 

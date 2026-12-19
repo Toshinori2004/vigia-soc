@@ -7,13 +7,13 @@
 **Demostración, en orden:**
 
 1. Abrir el dashboard y demostrar que se ejecuta en localhost.
-2. Presentar las 47 entradas sintéticas y las 11 alertas, haciendo énfasis en que estos números pertenecen al laboratorio.
+2. Presentar las 62 entradas sintéticas y las 20 alertas, haciendo énfasis en que estos números pertenecen al laboratorio.
 3. Abrir una alerta R08 (fallos seguidos por inicio exitoso); mostrar IDs de los eventos y no afirmar compromiso confirmado.
 4. Identificar visualmente las siete fases; explicar que la fase 2 (Armamento) se cubre con el análisis estático de un artefacto capturado (R11), no con telemetría de red.
 5. Ejecutar `python -m vigia_soc inspect lab/muestra_codificada.b64.txt`: decodificar el artefacto y leer el informe forense **sin ejecutarlo** (regla de oro, Sesión 5).
 6. Abrir una alerta y mostrar el **plan de respuesta sugerido** (contención y seguimiento); recalcar que requiere aprobación humana y que el motor no ejecuta acciones. Ejecutar `python -m vigia_soc respond` para exportar `data/plan_respuesta.md`.
 7. Enseñar el código `detection.py`, `static_analysis.py` y `response.py`, donde se ven las reglas, los umbrales, el uso de `ast.parse` y los playbooks.
-8. Ejecutar `python -m unittest discover -s tests -v` (16 pruebas) y luego `python -m vigia_soc export data/alertas.csv`.
+8. Ejecutar `python -m unittest discover -s tests -v` (104 pruebas) y luego `python -m vigia_soc export data/alertas.csv`.
 9. Mostrar `collectors/linux_auth.sh` y `collectors/windows_events.ps1` como interoperabilidad real de Bash, PowerShell y Python.
 
 **Preguntas probables:**

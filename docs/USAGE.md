@@ -5,7 +5,7 @@ Requisito único: **Python 3.10+**. No hay dependencias que instalar.
 ## Comandos básicos
 
 ```bash
-python -m vigia_soc demo       # telemetría sintética → 47 eventos, 11 alertas
+python -m vigia_soc demo       # telemetría sintética → 62 eventos, 20 alertas
 python -m vigia_soc summary    # métricas en JSON
 python -m vigia_soc serve      # panel en http://127.0.0.1:8765
 ```
