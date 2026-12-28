@@ -86,6 +86,16 @@ y el proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es/)
   delete`, `wbadmin delete`, `bcdedit … recoveryenabled no`. Severidad ALTA,
   confianza ALTA, MITRE `T1490`. Es la señal más accionable **antes** del cifrado.
   6 pruebas (`tests/test_deteccion_ransomware.py`).
+- **Regla R31 — Amenaza detectada por el antivirus (Microsoft Defender).** El
+  colector lee **Defender/Operational 1116/1117** (malware detectado y acción
+  tomada) y VIGÍA-SOC lo eleva a alerta propia con el nombre de la amenaza, la
+  ruta, la acción y la severidad del fabricante. Es la señal de **más alta
+  confianza** (un producto de seguridad identificó malware de forma positiva):
+  severidad ALTA, confianza ALTA, fase Instalación. No sustituye al antivirus; lo
+  correlaciona y obliga a confirmar el origen y la contención. Mapeo MITRE
+  deliberadamente **sin técnica fija** (la táctica depende de la familia que
+  Defender nombró; afirmar una sería deshonesto). Playbook de respuesta propio.
+  5 pruebas (`tests/test_deteccion_amenaza.py` + contrato del colector).
 - **Informe ejecutivo conectado al panel** (`GET /informe.html`): el botón
   «Imprimir informe (PDF)» ahora abre el informe real de `report.py`, no una
   impresión del tablero. Antes solo existía por CLI.
@@ -106,7 +116,7 @@ y el proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es/)
   y *fuzz* de validación (`tests/test_modelo_robustez.py`); interoperabilidad
   SIEM/Navigator (`tests/test_siem.py`), motor Sigma (`tests/test_sigma.py`) y
   token del panel; contrato colector Windows↔detección (`tests/test_contrato_windows.py`).
-  **Batería: 206 pruebas en verde.**
+  **Batería: 211 pruebas en verde.**
 - **Mapeo a MITRE ATT&CK (`vigia_soc/mitre.py`).** Cada regla R01–R29 se ubica en
   el marco ATT&CK for Enterprise con su(s) técnica(s) y táctica(s) reales
   (p. ej. R25 → T1070.001, R24/R27 → T1562.001, R28 → T1546.003, R07/R08 → T1110).

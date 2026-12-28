@@ -58,7 +58,7 @@ VIGÍA-SOC nace como proyecto educativo y crece como herramienta de cibersegurid
 ## Características
 
 - 🧩 **Normalización estricta** de eventos heterogéneos a un contrato único, con identificador **SHA-256** (deduplicación idempotente).
-- 🔗 **30 reglas (R01–R30)** con correlación por ventana temporal, cada una con fase, severidad, recomendación, **confianza (BAJA/MEDIA/ALTA)** y evidencia.
+- 🔗 **31 reglas (R01–R31)** con correlación por ventana temporal, cada una con fase, severidad, recomendación, **confianza (BAJA/MEDIA/ALTA)** y evidencia.
 - 🧯 **Precursor de ransomware (R30)**: detecta el borrado de *shadow copies* y la desactivación de la recuperación (`vssadmin/wmic shadowcopy delete`, `wbadmin delete`, `bcdedit … recoveryenabled no`) — la señal más accionable **antes** del cifrado (MITRE T1490).
 - 🎛️ **Mapeo a MITRE ATT&CK**: cada regla se ubica en el marco ATT&CK (técnica + táctica), con vista de cobertura en el panel y en el informe ejecutivo. Honesto: las reglas informativas no afirman técnicas ofensivas.
 - 📄 **Informe ejecutivo** en HTML autocontenido (listo para «Imprimir → PDF»), accesible desde la CLI (`informe`) y **desde el propio panel** (botón «Imprimir informe»).
@@ -79,8 +79,8 @@ VIGÍA-SOC nace como proyecto educativo y crece como herramienta de cibersegurid
 - 🛡️ **Contención manual** de procesos (*human-in-the-loop*): selección + confirmación, con PIDs del sistema protegidos.
 - 🚧 **IPS por regla de firewall — apagado por defecto y supervisado:** `vigia_soc` **nunca bloquea solo**. `ips-bloquear <IP>` propone el comando exacto (`netsh`/`iptables`) y solo lo aplica si confirmas con `--si`; cada bloqueo es **reversible** (`ips-desbloquear`) y queda registrado. La IP se valida (sin shell, anti-inyección) y aplicar requiere privilegios de administrador.
 - 🔬 **Análisis estático** de artefactos codificados (Base64/XOR/hex, entropía, **AST** sin `exec`/`eval`, extracción de IOC).
-- 🪟 **Colector de Windows de grado SOC** (`collectors/windows_collect.ps1`, solo lectura): registro de eventos (Security, System, PowerShell 4104, Defender 5001 y **Sysmon** si está), más **estado en vivo sin administrador** (Defender/firewall apagados, exclusiones, persistencia **WMI**, arranque automático) con manifiesto de salud honesto. Modos `-Mode todo|eventos|estado`.
-- 🧪 **206 pruebas** automáticas (unittest) que corren igual en **Windows, Linux y Docker**.
+- 🪟 **Colector de Windows de grado SOC** (`collectors/windows_collect.ps1`, solo lectura): registro de eventos (Security, System, PowerShell 4104, Defender 5001 y **1116/1117** —amenaza detectada—, y **Sysmon** si está), más **estado en vivo sin administrador** (Defender/firewall apagados, exclusiones, persistencia **WMI**, arranque automático) con manifiesto de salud honesto. Modos `-Mode todo|eventos|estado`.
+- 🧪 **211 pruebas** automáticas (unittest) que corren igual en **Windows, Linux y Docker**.
 - 🐳 **Reproducible con Docker**; imagen pequeña y determinista.
 - 📦 **Cero dependencias de terceros en el núcleo** — solo la biblioteca estándar de Python. La única dependencia opcional es `scapy`, exclusiva del comando `captura`; sin ella todo lo demás funciona igual.
 
@@ -187,6 +187,7 @@ python -m vigia_soc <comando> [--db data/vigia.db]
 | R27 | 7 · Acciones s/ objetivos | **Exclusión de antivirus** configurada (`Get-MpPreference`) | Puede ser legítima si tú la pusiste (severidad media) |
 | R28 | 5 · Instalación | **Persistencia por suscripción de eventos WMI** (`root\subscription`) | Técnica sigilosa; se omite el consumidor por defecto de Windows |
 | R30 | 7 · Acciones s/ objetivos | **Inhibición de recuperación** (`vssadmin`/`wbadmin`/`bcdedit`): borra *shadow copies* o desactiva la recuperación | Precursor típico de ransomware (MITRE T1490); aísla el equipo y no reinicies |
+| R31 | 5 · Instalación | **Amenaza detectada por el antivirus** (Microsoft Defender 1116/1117): nombre, ruta, acción y severidad | Señal de **máxima confianza**: un AV identificó malware; confirma la contención y el origen |
 
 La columna de la fase **orienta el triage**, no es una verdad forense.
 
@@ -234,7 +235,7 @@ El operador selecciona el proceso y confirma; la función de contención protege
 python -m unittest discover -s tests -v
 ```
 
-206 pruebas cubren normalización (incluido **determinismo del `id`** y *fuzz* de validación), detección regla por regla, los sensores de red y puertos, la **captura opcional de paquetes** (transformación pura paquete→evento y degradación sin `scapy`), el **fabricante por MAC**, la **presencia** (reconexión/desconexión), los **accesos en vivo** (fuerza bruta), la **inteligencia de amenazas** (IOC), la **persistencia**, la **telemetría avanzada de Windows** (R21–R24), la **evasión, anti-forense y persistencia avanzada** (R25–R28), el **escaneo entrante por flujos** (R29), la **inhibición de recuperación / ransomware** (R30), el **mapeo MITRE ATT&CK**, el **informe ejecutivo** (escapado de HTML) y la **confianza con correlación** (BAJA/MEDIA/ALTA), los avisos (escritorio y webhook), el **endurecimiento del servidor** (lista blanca de Host anti-rebinding, tope de cuerpo, cerrojo de escaneo, anti-path-traversal de `/brand/`), la **inyección de fórmulas CSV**, la **validación de host** y la contención (con un proceso "canario" que se crea y se finaliza dentro de la propia prueba), la **interoperabilidad SIEM** (CEF/NDJSON y capa para el ATT&CK Navigator), el **motor Sigma** (modificadores, condiciones y subset YAML) y la **autenticación por token** del panel.
+211 pruebas cubren normalización (incluido **determinismo del `id`** y *fuzz* de validación), detección regla por regla, los sensores de red y puertos, la **captura opcional de paquetes** (transformación pura paquete→evento y degradación sin `scapy`), el **fabricante por MAC**, la **presencia** (reconexión/desconexión), los **accesos en vivo** (fuerza bruta), la **inteligencia de amenazas** (IOC), la **persistencia**, la **telemetría avanzada de Windows** (R21–R24), la **evasión, anti-forense y persistencia avanzada** (R25–R28), el **escaneo entrante por flujos** (R29), la **inhibición de recuperación / ransomware** (R30), la **amenaza detectada por el antivirus** (R31), el **mapeo MITRE ATT&CK**, el **informe ejecutivo** (escapado de HTML) y la **confianza con correlación** (BAJA/MEDIA/ALTA), los avisos (escritorio y webhook), el **endurecimiento del servidor** (lista blanca de Host anti-rebinding, tope de cuerpo, cerrojo de escaneo, anti-path-traversal de `/brand/`), la **inyección de fórmulas CSV**, la **validación de host** y la contención (con un proceso "canario" que se crea y se finaliza dentro de la propia prueba), la **interoperabilidad SIEM** (CEF/NDJSON y capa para el ATT&CK Navigator), el **motor Sigma** (modificadores, condiciones y subset YAML) y la **autenticación por token** del panel.
 
 <div align="center"><img src="docs/img/pruebas-kali.png" width="640"></div>
 

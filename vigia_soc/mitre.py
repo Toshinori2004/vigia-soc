@@ -55,6 +55,10 @@ TECNICAS = {
  'R29': (('T1046', 'Descubrimiento de servicios de red', 'Descubrimiento'),
          ('T1595', 'Escaneo activo', 'Reconocimiento')),
  'R30': (('T1490', 'Inhibir la recuperación del sistema', 'Impacto'),),
+ # R31 es una detección del antivirus, no una técnica concreta: la táctica real
+ # depende de la familia de malware que Defender nombró. Mapear a una técnica fija
+ # afirmaría más de lo que sabemos, así que se deja sin técnica (es lo honesto).
+ 'R31': (),
 }
 
 # Orden canónico de las tácticas de ATT&CK (para ordenar la cobertura).

@@ -186,6 +186,12 @@ PLAYBOOKS = {
                   'Si hay respaldos OFFLINE/inmutables, protegerlos antes de cualquier otra acción.'],
    'seguimiento': ['Buscar el mismo patrón de comando en otros equipos (movimiento previo al cifrado).',
                    'Revisar qué pasó minutos antes: descargas, PowerShell ofuscado, creación de cuentas.']},
+ 'R31': {'prioridad': 'Alta',
+   'contencion': ['Confirmar en la consola de Microsoft Defender que la amenaza quedó en cuarentena o eliminada; si sigue "activa" o "pendiente", aislar el equipo de la red.',
+                  'Conservar como evidencia el nombre de la amenaza, la ruta del archivo y, si está, su hash SHA-256 (no ejecutar el archivo).',
+                  'Lanzar un análisis completo (full scan) del equipo para descartar otros artefactos relacionados.'],
+   'seguimiento': ['Averiguar cómo llegó el archivo (descarga, correo, USB, software pirata) y revisar si quedó algo sin limpiar.',
+                   'Buscar la misma amenaza o el mismo hash en otros equipos del parque.']},
 }
 
 

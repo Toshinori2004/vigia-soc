@@ -42,9 +42,15 @@ El colector de grado SOC es `collectors/windows_collect.ps1`, con dos familias:
 `4698/4699/4702→scheduled_task_created` (creada/eliminada/actualizada),
 `1102/104→log_cleared`, `4720→account_change` (usuario_creado),
 `4732/4728→account_change` (agregado_a_grupo),
-Defender/Operational `5001→defense_status`.
+Defender/Operational `5001→defense_status`,
+Defender/Operational `1116/1117→threat_detected` (R31; campos `details`:
+`amenaza`=`Threat Name`, `ruta`=`Path` limpiando el prefijo `file:_`/`containerfile:_`,
+`accion`=`Action Name`, `severidad`=`Severity Name`; parsear por `Get-Fields`/`Get-Field`).
 **Sysmon** (si está instalado): `EID 1→process_start` (Image/ParentImage/CommandLine
 SIN depender de la auditoría 4688 — gran salto de cobertura), `EID 3→net_connection`.
+**NO mapear 4776 (NTLM) a R07/R08**: el 4776 trae el NOMBRE de la estación, no una
+IP, y R07/R08 agrupan por `src_ip` (que `normalize` exige IP válida). Meterlo exigiría
+inventar una IP o se descartaría solo; el 4625 ya aporta la fuerza bruta con IP real.
 
 **B) Estado en vivo** (la mayoría SIN admin y sin auditoría previa — clave en PC
 de hogar/pyme): `Get-MpComputerStatus`/`Get-NetFirewallProfile → defense_status`

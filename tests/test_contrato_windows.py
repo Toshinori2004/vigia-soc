@@ -52,6 +52,14 @@ class ContratoEstadoEnVivo(unittest.TestCase):
                           'comando': r'C:\Program Files\OneDrive.exe', 'ubicacion': r'HKCU\...\Run'}}
         self.assertNotIn('R26', _reglas(ev))
 
+    def test_defender_detecta_amenaza_dispara_R31(self):
+        # Defender/Windows Defender Operational, EventID 1116/1117.
+        ev = {**BASE, 'kind': 'threat_detected',
+              'details': {'defender_event_id': 1117, 'amenaza': 'Trojan:Win32/Wacatac.B!ml',
+                          'ruta': r'C:\Users\casa\Downloads\crack.exe',
+                          'accion': 'Cuarentena', 'severidad': 'Grave'}}
+        self.assertIn('R31', _reglas(ev))
+
 
 class ContratoProcesoSysmon(unittest.TestCase):
     """process_start desde Sysmon EID 1 (o 4688), con el mismo esquema."""

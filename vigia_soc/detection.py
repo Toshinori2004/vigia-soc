@@ -39,7 +39,8 @@ RULES = {
  'R27': (7, 'MEDIA', 'Exclusión de antivirus configurada', 'Microsoft Defender tiene una ruta, extensión o proceso excluido del análisis. Puede ser legítima (si tú la configuraste), pero los atacantes añaden exclusiones para que su malware no sea detectado. Confirma que la exclusión es tuya y conocida.'),
  'R28': (5, 'ALTA', 'Persistencia por suscripción de eventos WMI', 'Existe una suscripción de eventos WMI que ejecuta un comando o script. Es una técnica de persistencia sigilosa y avanzada (sobrevive a reinicios y es poco visible). Verifica si es tuya; si no la reconoces, elimínala e investiga el comando asociado.'),
  'R29': (1, 'MEDIA', 'Escaneo de puertos entrante (reconocimiento)', 'Un mismo origen tocó varios puertos de tu equipo en poco tiempo: es un patrón de escaneo. Identifica el origen; si no lo reconoces, bloquéalo en el firewall/router y revisa qué servicios tienes expuestos. Un escaneo solo es reconocimiento, no confirma intrusión.'),
- 'R30': (7, 'ALTA', 'Inhibición de recuperación del sistema (precursor de ransomware)', 'Un proceso intentó borrar las copias de seguridad (shadow copies) o desactivar la recuperación de Windows. Es un paso típico JUSTO ANTES de cifrar los archivos (ransomware). Aísla el equipo de la red de inmediato, no reinicies y revisa qué proceso lo lanzó.')
+ 'R30': (7, 'ALTA', 'Inhibición de recuperación del sistema (precursor de ransomware)', 'Un proceso intentó borrar las copias de seguridad (shadow copies) o desactivar la recuperación de Windows. Es un paso típico JUSTO ANTES de cifrar los archivos (ransomware). Aísla el equipo de la red de inmediato, no reinicies y revisa qué proceso lo lanzó.'),
+ 'R31': (5, 'ALTA', 'Amenaza detectada por el antivirus (Microsoft Defender)', 'Microsoft Defender identificó malware en tu equipo. Es la señal de más alta confianza: un producto de seguridad lo detectó de forma positiva. Confirma en la consola de Defender que quedó en cuarentena o eliminado, investiga cómo llegó el archivo y busca lo mismo en otros equipos.')
 }
 
 # Indicios fuertes de descarga/ejecución en memoria en una línea de comandos (R21).
@@ -68,7 +69,7 @@ _R30_FRASES = ('delete shadows', 'delete shadowstorage', 'shadowcopy delete',
 CONFIANZA_NIVELES = ('ALTA', 'MEDIA', 'BAJA')
 _CONF_BAJA = frozenset({'R01', 'R12', 'R16', 'R17'})
 _CONF_ALTA = frozenset({'R08', 'R09', 'R11', 'R18', 'R19', 'R20',
-                        'R21', 'R22', 'R23', 'R24', 'R25', 'R26', 'R28', 'R30'})
+                        'R21', 'R22', 'R23', 'R24', 'R25', 'R26', 'R28', 'R30', 'R31'})
 
 def _base_conf(rule):
     if rule in _CONF_ALTA:
@@ -311,6 +312,18 @@ def detect(events, iocs=None, allowlist=None):
         if e['kind'] == 'wmi_persistence':
             d = e['details']
             result.append(alert('R28', [e], f'Persistencia por WMI en {e["host"]}: consumidor «{d.get("nombre", "?")}» → {d.get("comando", "")[:120]}. La suscripción de eventos WMI es una técnica de persistencia sigilosa; verifica si es tuya.', key=f'R28|{e["host"]}|{d.get("nombre")}'))
+        # R31 — Amenaza detectada por el antivirus (Defender/Operational 1116/1117).
+        # Señal de alta confianza: un producto de seguridad identificó malware.
+        if e['kind'] == 'threat_detected':
+            d = e['details']
+            amenaza = d.get('amenaza') or 'una amenaza'
+            ruta = d.get('ruta') or ''
+            accion = d.get('accion') or ''
+            sev = d.get('severidad') or ''
+            donde = f' en {ruta}' if ruta else ''
+            hizo = f' Acción de Defender: {accion}.' if accion else ' Revisa la consola de Defender para confirmar la acción tomada.'
+            sevtxt = f' Severidad del fabricante: {sev}.' if sev else ''
+            result.append(alert('R31', [e], f'Microsoft Defender detectó la amenaza «{amenaza}»{donde} en {e["host"]}.{hizo}{sevtxt} El antivirus ya la identificó; investiga el origen y confirma que quedó contenida.', key=f'R31|{e["host"]}|{amenaza}|{ruta}'))
     for (host, ip), items in windows(events, 'auth_failure', ('host','src_ip'), 10, 5,
                                     lambda e: bool(e['src_ip'])):
         result.append(alert('R07', items, f'Cinco o más fallos de autenticación desde {ip} en {host} (10 minutos).'))

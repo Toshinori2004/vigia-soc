@@ -262,6 +262,29 @@ if ($Mode -ne 'estado') {
   }
   if ($nDef) { Note "Defender 5001: $nDef evento(s) de protección desactivada." }
 
+  # --- Microsoft Defender/Operational: amenaza detectada (1116) y acción (1117) ---
+  # Señal de MÁS alta confianza: un producto de seguridad identificó malware de
+  # forma positiva. VIGÍA-SOC la eleva a alerta (R31) para que el analista
+  # confirme el origen y que quedó contenida; no sustituye al antivirus.
+  $nMal = 0
+  foreach ($ev in (Read-Log 'Microsoft-Windows-Windows Defender/Operational' @(1116,1117))) {
+    $f = Get-Fields $ev
+    $amenaza = Get-Field $f @('Threat Name','ThreatName','Threat')
+    $ruta = Get-Field $f @('Path')
+    # Defender antepone "file:_" / "containerfile:_" y encadena rutas con ';'.
+    $ruta = ($ruta -replace '(?i)\b(?:container)?file:_', '') -split ';' | Select-Object -First 1
+    $ruta = "$ruta".Trim()
+    $accion = Get-Field $f @('Action Name','ActionName','Action')
+    $sev = Get-Field $f @('Severity Name','SeverityName','Severity')
+    $det = @{ defender_event_id = [int]$ev.Id; amenaza = $amenaza }
+    if ($ruta)   { $det['ruta'] = $ruta }
+    if ($accion) { $det['accion'] = $accion }
+    if ($sev)    { $det['severidad'] = $sev }
+    Write-Event @{ timestamp = Ts $ev; source = 'windows'; kind = 'threat_detected'
+      host = $host_name; details = $det }; $nMal++
+  }
+  if ($nMal) { Note "Defender 1116/1117: $nMal detección(es) de amenaza." }
+
   # --- Sysmon (proceso con línea de comandos y conexiones) ---
   if ($haySysmon) {
     $nSm = 0
