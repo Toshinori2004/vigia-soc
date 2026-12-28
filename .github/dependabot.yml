@@ -1,0 +1,16 @@
+# Mantiene al día (por PR revisado) las acciones del CI y la imagen base de
+# Docker. No hay dependencias de Python en ejecución: el núcleo es cero-deps.
+version: 2
+updates:
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    commit-message:
+      prefix: "ci"
+  - package-ecosystem: "docker"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    commit-message:
+      prefix: "docker"

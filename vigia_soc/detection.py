@@ -38,7 +38,8 @@ RULES = {
  'R26': (5, 'ALTA', 'Nueva entrada de arranque automático sospechosa', 'Un programa quedó configurado para ejecutarse solo al iniciar sesión (clave Run del registro) con indicios de abuso (ruta temporal, LOLBin o PowerShell codificado). Es una técnica de persistencia típica de malware; verifica si la creaste tú y, si no, elimínala e investiga el archivo.'),
  'R27': (7, 'MEDIA', 'Exclusión de antivirus configurada', 'Microsoft Defender tiene una ruta, extensión o proceso excluido del análisis. Puede ser legítima (si tú la configuraste), pero los atacantes añaden exclusiones para que su malware no sea detectado. Confirma que la exclusión es tuya y conocida.'),
  'R28': (5, 'ALTA', 'Persistencia por suscripción de eventos WMI', 'Existe una suscripción de eventos WMI que ejecuta un comando o script. Es una técnica de persistencia sigilosa y avanzada (sobrevive a reinicios y es poco visible). Verifica si es tuya; si no la reconoces, elimínala e investiga el comando asociado.'),
- 'R29': (1, 'MEDIA', 'Escaneo de puertos entrante (reconocimiento)', 'Un mismo origen tocó varios puertos de tu equipo en poco tiempo: es un patrón de escaneo. Identifica el origen; si no lo reconoces, bloquéalo en el firewall/router y revisa qué servicios tienes expuestos. Un escaneo solo es reconocimiento, no confirma intrusión.')
+ 'R29': (1, 'MEDIA', 'Escaneo de puertos entrante (reconocimiento)', 'Un mismo origen tocó varios puertos de tu equipo en poco tiempo: es un patrón de escaneo. Identifica el origen; si no lo reconoces, bloquéalo en el firewall/router y revisa qué servicios tienes expuestos. Un escaneo solo es reconocimiento, no confirma intrusión.'),
+ 'R30': (7, 'ALTA', 'Inhibición de recuperación del sistema (precursor de ransomware)', 'Un proceso intentó borrar las copias de seguridad (shadow copies) o desactivar la recuperación de Windows. Es un paso típico JUSTO ANTES de cifrar los archivos (ransomware). Aísla el equipo de la red de inmediato, no reinicies y revisa qué proceso lo lanzó.')
 }
 
 # Indicios fuertes de descarga/ejecución en memoria en una línea de comandos (R21).
@@ -52,6 +53,12 @@ _R21_TOKENS = ('downloadstring', 'downloadfile', 'downloaddata', 'frombase64stri
 # los patrones típicos de un «cradle» de descarga/ejecución en memoria.
 _R22_TOKENS = ('downloadstring', 'downloadfile', 'downloaddata', 'net.webclient',
                'reflection.assembly', '::load(', '-encodedcommand')
+# Inhibición de recuperación (R30): borrado de shadow copies / copias de respaldo
+# y desactivación del arranque de recuperación. Precursor típico de ransomware.
+# Son frases de varias palabras (se normaliza el espaciado) para evitar FP.
+_R30_FRASES = ('delete shadows', 'delete shadowstorage', 'shadowcopy delete',
+               'win32_shadowcopy', 'wbadmin delete catalog', 'wbadmin delete systemstatebackup',
+               'wbadmin delete backup')
 
 
 # --- Confianza: acota el «límite honesto» sin inventar certeza --------------
@@ -61,7 +68,7 @@ _R22_TOKENS = ('downloadstring', 'downloadfile', 'downloaddata', 'net.webclient'
 CONFIANZA_NIVELES = ('ALTA', 'MEDIA', 'BAJA')
 _CONF_BAJA = frozenset({'R01', 'R12', 'R16', 'R17'})
 _CONF_ALTA = frozenset({'R08', 'R09', 'R11', 'R18', 'R19', 'R20',
-                        'R21', 'R22', 'R23', 'R24', 'R25', 'R26', 'R28'})
+                        'R21', 'R22', 'R23', 'R24', 'R25', 'R26', 'R28', 'R30'})
 
 def _base_conf(rule):
     if rule in _CONF_ALTA:
@@ -257,6 +264,15 @@ def detect(events, iocs=None, allowlist=None):
                 proc = e['process'].rsplit('\\', 1)[-1].rsplit('/', 1)[-1] or 'proceso'
                 clave = sha256(cmdline.lower().encode()).hexdigest()[:12]
                 result.append(alert('R21', [e], f'El proceso {proc} en {e["host"]} usa indicios de descarga o ejecución en memoria ({", ".join(golpes[:3])}). Revisa la línea de comandos.', key=f'R21|{e["host"]}|{proc}|{clave}'))
+            # R30 — Inhibición de recuperación (shadow copies / recuperación de arranque).
+            cmd_norm = ' '.join(cmdline.lower().split())
+            inhibe = [f for f in _R30_FRASES if f in cmd_norm]
+            if 'bcdedit' in cmd_norm and ('recoveryenabled no' in cmd_norm or 'bootstatuspolicy ignoreallfailures' in cmd_norm):
+                inhibe.append('bcdedit (recuperación desactivada)')
+            if inhibe:
+                proc = e['process'].rsplit('\\', 1)[-1].rsplit('/', 1)[-1] or 'proceso'
+                clave = sha256(cmd_norm.encode()).hexdigest()[:12]
+                result.append(alert('R30', [e], f'El proceso {proc} en {e["host"]} intenta inhibir la recuperación del sistema ({", ".join(inhibe[:2])}): es un paso típico JUSTO ANTES de cifrar (ransomware). Aísla el equipo de inmediato.', key=f'R30|{e["host"]}|{clave}'))
         # R22 — PowerShell ofuscado (bloque de script del registro de PowerShell).
         if e['kind'] == 'powershell_script':
             texto = e['details'].get('texto', '')

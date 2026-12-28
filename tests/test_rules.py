@@ -144,7 +144,16 @@ class SafetyAndDetectionTests(unittest.TestCase):
     # --- Módulo de respuesta / remediación guiada ----------------------------
 
     def test_response_covers_all_rules(self):
-        self.assertEqual(set(resp.PLAYBOOKS), EXPECTED_RULES)
+        from vigia_soc.detection import RULES
+        # Toda regla de la demo debe tener playbook...
+        self.assertTrue(EXPECTED_RULES <= set(resp.PLAYBOOKS),
+                        f'reglas de demo sin playbook: {EXPECTED_RULES - set(resp.PLAYBOOKS)}')
+        # ...y ningún playbook debe apuntar a una regla inexistente.
+        self.assertTrue(set(resp.PLAYBOOKS) <= set(RULES),
+                        f'playbooks de reglas inexistentes: {set(resp.PLAYBOOKS) - set(RULES)}')
+        # R16/R17 son informativas (equipo conocido que vuelve/se va): sin playbook a propósito.
+        self.assertNotIn('R16', resp.PLAYBOOKS)
+        self.assertNotIn('R17', resp.PLAYBOOKS)
 
     def test_response_plan_has_steps_for_every_alert(self):
         for a in detect(self.events):

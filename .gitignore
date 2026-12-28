@@ -36,3 +36,10 @@ Thumbs.db
 *.docx
 *.pdf
 *.zip
+# Informes HTML generados (pueden contener telemetría real) en CUALQUIER ruta,
+# excepto los archivos estáticos del panel, que sí forman parte del código.
+*.html
+!vigia_soc/static/*.html
+
+# Ajustes locales de Claude Code (nunca publicar)
+.claude/settings.local.json

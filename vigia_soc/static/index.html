@@ -11,6 +11,7 @@
       <a class="nav-item active" data-v="resumen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/></svg><span>Resumen</span></a>
       <a class="nav-item nav-alert" data-v="alertas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg><span>Alertas</span><b class="nav-badge" id="navAlerts">0</b></a>
       <a class="nav-item" data-v="killchain"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M4 12h16M4 17h10"/></svg><span>Kill Chain</span></a>
+      <a class="nav-item" data-v="mitre"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 3v18"/></svg><span>MITRE ATT&CK</span><b class="nav-badge" id="navMitre">0</b></a>
       <div class="nav-group">Activos</div>
       <a class="nav-item" data-v="red"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg><span>Tu red</span><b class="nav-badge" id="navDevices">0</b></a>
       <a class="nav-item" data-v="puertos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M7 4v5"/></svg><span>Puertos</span></a>
@@ -57,6 +58,14 @@
           <div class="stage-grid" id="stages"></div><div class="disclaimer">La fase 2 (armamento) no se observa con telemetría de red; se cubre mediante análisis estático de artefactos capturados (módulo de ofuscación, Sesión 5), solo cuando se dispone del artefacto. Una coincidencia es una hipótesis, no una confirmación de intrusión.</div></article>
         <article class="panel"><div class="panel-head"><div><div class="pretitle">Pipeline de datos</div><h2>Arquitectura <span>y funcionamiento</span></h2></div></div><div class="pipeline"><div><span class="pipe-ico"><img src="/brand/pipe-1.png" alt="" class="pack-ico"/></span>01<span>RECOLECCIÓN</span><small>Bash / PowerShell / JSONL</small></div><b>→</b><div><span class="pipe-ico"><img src="/brand/pipe-2.png" alt="" class="pack-ico"/></span>02<span>NORMALIZACIÓN</span><small>Esquema + SHA-256</small></div><b>→</b><div><span class="pipe-ico"><img src="/brand/pipe-3.png" alt="" class="pack-ico"/></span>03<span>DETECCIÓN</span><small>Reglas y correlación</small></div><b>→</b><div><span class="pipe-ico"><img src="/brand/pipe-4.png" alt="" class="pack-ico"/></span>04<span>ALERTAS</span><small>SQLite + evidencia</small></div></div>
           <div class="mini-title">TECNOLOGÍAS INTEGRADAS</div><div class="technology"><div><div class="tech-left"><span class="tech-ico cyan"><img src="/brand/tech-1.png" alt="" class="pack-ico"/></span><strong class="cyan">PYTHON</strong></div><small>Normalización · SQLite · Detección</small></div><div><div class="tech-left"><span class="tech-ico green"><img src="/brand/tech-2.png" alt="" class="pack-ico"/></span><strong class="green">BASH</strong></div><small>Auth.log · grep · automatización</small></div><div><div class="tech-left"><span class="tech-ico violet"><img src="/brand/tech-3.png" alt="" class="pack-ico"/></span><strong class="violet">POWERSHELL</strong></div><small>Event Log · telemetría Windows</small></div></div></article>
+      </section>
+
+      <!-- MITRE ATT&CK -->
+      <section class="view" id="view-mitre">
+        <article class="panel"><div class="panel-head"><div><div class="pretitle">Marco de referencia</div><h2>MITRE ATT&CK <span>— técnicas observadas</span></h2></div><div class="tag" id="mitreTag">0 TÉCNICAS</div></div>
+          <p class="mitre-intro" id="mitreIntro">Cobertura del marco ATT&amp;CK a partir de las alertas actuales.</p>
+          <div class="table-scroll"><table><thead><tr><th>TÉCNICA</th><th>NOMBRE</th><th>TÁCTICA</th><th>REGLAS</th></tr></thead><tbody id="mitre"></tbody></table></div>
+          <div class="disclaimer">El mapeo a MITRE ATT&amp;CK es orientativo: ubica la señal dentro de un marco común, no certifica que la técnica se haya ejecutado. Una alerta es una hipótesis que debe confirmar una persona analista.</div></article>
       </section>
 
       <!-- TU RED -->

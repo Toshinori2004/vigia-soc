@@ -138,7 +138,7 @@ def detect_pyarmor(text):
     """Reconoce la firma del runtime de PyArmor sin cargar el módulo."""
     try:
         tree = ast.parse(text)
-    except (SyntaxError, ValueError):
+    except (SyntaxError, ValueError, RecursionError, MemoryError):
         return 'pyarmor_runtime_' in text
     for node in ast.walk(tree):
         if isinstance(node, ast.ImportFrom) and (node.module or '').startswith('pyarmor_runtime_'):
@@ -156,7 +156,7 @@ def ast_findings(text):
         text = text[:MAX_TEXT]
     try:
         tree = ast.parse(text)
-    except (SyntaxError, ValueError):
+    except (SyntaxError, ValueError, RecursionError, MemoryError):
         return info
     info['analizado'] = True
     llamadas = []

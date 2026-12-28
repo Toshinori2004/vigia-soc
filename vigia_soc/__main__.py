@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """CLI reproducible: python -m vigia_soc <comando>."""
 from pathlib import Path
+from contextlib import closing
 import argparse
 import csv
 import json
@@ -13,6 +14,10 @@ from .detection import detect
 from .fim import baseline, compare
 from .static_analysis import analyze_artifact, artifact_event
 from .response import export_plan
+from .report import export_informe
+from . import siem
+from . import sigma as sigma_mod
+from . import doctor as doctor_mod
 from .server import serve
 from . import sensors
 from . import netcapture
@@ -81,6 +86,13 @@ def load_lines(path):
                 raise ValidationError(f'línea {index}: {ex}') from ex
 
 def main(argv=None):
+    # Consola en UTF-8 cuando se pueda: evita que un carácter como «→» o «≥»
+    # rompa un print en la consola heredada de Windows (cp1252).
+    for _s in (sys.stdout, sys.stderr):
+        try:
+            _s.reconfigure(encoding='utf-8', errors='replace')
+        except (AttributeError, ValueError):
+            pass
     parser = argparse.ArgumentParser(prog='vigia_soc', description='VIGÍA-SOC | Laboratorio defensivo')
     parser.add_argument('--db', type=Path, default=DEFAULT_DB, help='SQLite; valor: data/vigia.db')
     parser.add_argument('--version', action='version', version=__version__)
@@ -90,8 +102,15 @@ def main(argv=None):
     ingest.add_argument('file', type=Path)
     sub.add_parser('analyze', help='Evalúa reglas sobre la base existente')
     sub.add_parser('summary', help='Resumen de métricas de la base')
-    exp = sub.add_parser('export', help='Exporta alertas a CSV sin datos innecesarios')
+    exp = sub.add_parser('export', help='Exporta alertas: CSV, CEF (SIEM) o NDJSON enriquecido con ATT&CK')
     exp.add_argument('file', type=Path)
+    exp.add_argument('--formato', choices=['csv', 'cef', 'ndjson'], default='csv',
+                     help='csv (por defecto), cef (ArcSight/Splunk/QRadar) o ndjson (Elastic/Wazuh)')
+    nav = sub.add_parser('navegador', help='Genera una capa para el MITRE ATT&CK Navigator (.json) a partir de las alertas')
+    nav.add_argument('--out', type=Path, default=Path('data/attack_layer.json'))
+    nav.add_argument('--nombre', default='VIGÍA-SOC')
+    sg = sub.add_parser('sigma', help='Evalúa reglas Sigma (carpeta .yml/.yaml/.json) contra los eventos y guarda coincidencias (SG:)')
+    sg.add_argument('carpeta', type=Path, help='carpeta con reglas Sigma')
     server = sub.add_parser('serve', help='Dashboard local de solo lectura')
     server.add_argument('--port', type=int, default=8765)
     server.add_argument('--host', default='127.0.0.1', help='Interfaz de escucha; 0.0.0.0 solo para contenedor/laboratorio')
@@ -108,6 +127,11 @@ def main(argv=None):
     insp.add_argument('--host', default='LAB-ANALISIS')
     resp = sub.add_parser('respond', help='Genera un plan de respuesta sugerido (remediación guiada; NO ejecuta acciones)')
     resp.add_argument('--out', type=Path, default=Path('data/plan_respuesta.md'))
+    inf = sub.add_parser('informe', help='Genera un informe ejecutivo en HTML (ábrelo e «Imprime → Guardar como PDF»)')
+    inf.add_argument('--out', type=Path, default=Path('data/informe.html'))
+    inf.add_argument('--abrir', action='store_true', help='abre el informe en el navegador al terminar')
+    doc = sub.add_parser('doctor', help='Autodiagnóstico: comprueba que este equipo puede ejecutar VIGÍA-SOC')
+    doc.add_argument('--port', type=int, default=8765, help='puerto del panel a comprobar (por defecto 8765)')
     CONOCIDOS = 'data/red_conocida.json'
     esc = sub.add_parser('escanear', help='Toma una foto de este equipo: dispositivos de la red, puertos y procesos')
     esc.add_argument('--conocidos', default=CONOCIDOS, help='archivo donde se recuerda lo normal de tu red/equipo')
@@ -137,6 +161,10 @@ def main(argv=None):
     sub.add_parser('ips-listar', help='Muestra los bloqueos de firewall vigentes aplicados por VIGÍA-SOC')
     args = parser.parse_args(argv)
     try:
+        if args.command == 'doctor':
+            resultados = doctor_mod.diagnosticos(db_path=str(args.db), port=args.port)
+            print(doctor_mod.informe_texto(resultados))
+            return 0 if doctor_mod.todo_ok(resultados) else 1
         if args.command == 'serve':
             serve(args.db, host=args.host, port=args.port)
             return 0
@@ -183,7 +211,7 @@ def main(argv=None):
             _vigilar(args.db, args.intervalo, args.conocidos, args.panel,
                      '127.0.0.1', args.port, args.veces, not args.sin_barrido, avisos)
             return 0
-        with connect(args.db) as db:
+        with closing(connect(args.db)) as db:
             if args.command == 'demo':
                 e, a = ingestion(db, generate())
             elif args.command == 'ingest':
@@ -223,13 +251,51 @@ def main(argv=None):
                 n = export_plan(read_alerts(db, limit=100000), args.out)
                 print(f'Plan de respuesta exportado: {args.out} ({n} alertas). VIGÍA-SOC no ejecuta acciones; requieren aprobación humana.')
                 return 0
+            elif args.command == 'informe':
+                alertas = read_alerts(db, limit=100000)
+                resumen = stats(db)
+                hosts = {a['host'] for a in alertas if a.get('host')}
+                host = next(iter(hosts)) if len(hosts) == 1 else None
+                n = export_informe(resumen, alertas, args.out, host=host, version=__version__)
+                print(f'Informe ejecutivo generado: {args.out} ({n} alertas). '
+                      f'Ábrelo en el navegador y usa «Imprimir / Guardar como PDF».')
+                if args.abrir:
+                    import webbrowser
+                    webbrowser.open(args.out.resolve().as_uri())
+                return 0
+            elif args.command == 'sigma':
+                reglas, descartadas = sigma_mod.cargar_carpeta(args.carpeta)
+                nuevas = sigma_mod.alertas_sigma(reglas, read_events(db))
+                a = store_alerts(db, nuevas)
+                print(f'Sigma: {len(reglas)} regla(s) soportada(s), {len(descartadas)} no soportada(s); '
+                      f'{a} alerta(s) nueva(s) (SG:). Límite honesto: coincidencia por evento, sin correlación temporal.')
+                for nombre, motivo in descartadas:
+                    print(f'  - omitida {nombre}: {motivo}')
+                return 0
+            elif args.command == 'navegador':
+                alertas = read_alerts(db, limit=100000)
+                capa = siem.navigator_layer(alertas, nombre=args.nombre)
+                args.out.parent.mkdir(parents=True, exist_ok=True)
+                args.out.write_text(json.dumps(capa, ensure_ascii=False, indent=2), encoding='utf-8')
+                print(f'Capa ATT&CK Navigator generada: {args.out} ({capa["techniques"] and len(capa["techniques"])} técnicas). '
+                      f'Cárgala en https://mitre-attack.github.io/attack-navigator/ (Open Existing Layer).')
+                return 0
             elif args.command == 'export':
+                alertas = read_alerts(db, limit=100000)
                 args.file.parent.mkdir(parents=True, exist_ok=True)
+                if args.formato == 'cef':
+                    args.file.write_text(siem.to_cef(alertas), encoding='utf-8')
+                    print(f'CEF exportado: {args.file} ({len(alertas)} alertas). Ingerible por ArcSight/Splunk/QRadar.')
+                    return 0
+                if args.formato == 'ndjson':
+                    args.file.write_text(siem.to_ndjson(alertas), encoding='utf-8')
+                    print(f'NDJSON (con ATT&CK) exportado: {args.file} ({len(alertas)} alertas). Para Elastic/Wazuh/OpenSearch.')
+                    return 0
                 with args.file.open('w', newline='', encoding='utf-8-sig') as f:
                     columns = ['timestamp', 'rule_id', 'phase', 'severity', 'title', 'host', 'summary', 'recommendation', 'simulated']
                     writer = csv.DictWriter(f, fieldnames=columns)
                     writer.writeheader()
-                    for row in read_alerts(db, limit=100000):
+                    for row in alertas:
                         writer.writerow({c: ("'" + str(row[c]) if isinstance(row[c], str) and row[c][:1] in ('=', '+', '-', '@') else row[c]) for c in columns})
                 print(f'CSV exportado: {args.file}')
                 return 0

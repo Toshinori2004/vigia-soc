@@ -7,8 +7,136 @@ y el proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es/)
 
 ## [Unreleased]
 
+### Seguridad (auditoría del panel de expertos, nivel NSA)
+
+- **Servidor — lista blanca de cabecera `Host`** (defensa anti **DNS-rebinding**):
+  con enlace local, una petición cuyo `Host` no sea `127.0.0.1`/`localhost`/`::1`
+  se rechaza con 403. Cierra el vector que convertía «localhost» en explotable
+  desde una pestaña del navegador.
+- **Tope de cuerpo HTTP (64 KiB → 413)** y captura de `RecursionError` al
+  parsear el cuerpo: elimina un DoS de memoria/JSON anidado trivial.
+- **Cerrojo anti-escaneos concurrentes (429):** `/api/scan` ya no se puede
+  amplificar repitiéndolo (barridos ARP / tormentas de subprocesos).
+- **Análisis estático resistente a artefactos hostiles:** `ast.parse` ahora
+  atrapa `RecursionError`/`MemoryError`, no solo `SyntaxError`.
+- **Consola en UTF-8 en la CLI:** evita que un carácter como `→` o `≥` rompa un
+  `print` en la consola heredada de Windows (cp1252).
+- **CI con privilegio mínimo** (`permissions: contents: read`) y **Dependabot**
+  (`.github/dependabot.yml`) para acciones y la imagen base de Docker.
+- **`.gitignore`** ignora los informes `*.html` generados en cualquier ruta
+  (pueden contener telemetría real), salvo los estáticos del panel.
+- Imports muertos (`subprocess`, `tempfile`) eliminados del servidor.
+
+### Corregido
+
+- **Mapeo MITRE más honesto** (panel de Detection Engineering): **R12** ya no
+  afirma `T1200` (un equipo nuevo por DHCP no es una adición de hardware → sin
+  técnica, informativo); **R15** ya no afirma `T1571` (un puerto a la *escucha*
+  no es C2 saliente → `T1543`); **R06** usa `T1485` en vez de `T1486` (cambios
+  masivos de archivos no prueban cifrado); **R22** añade `T1027.010`.
+- Cierre **determinista** de la base de datos en la CLI (`closing()`), sin dejar
+  el handle SQLite abierto (evita bloqueos de archivo en Windows).
+- Prueba frágil del informe (`test_incluye_totales`) anclada a la tarjeta real;
+  escapado de HTML verificado en **todos** los campos (título, host y
+  recomendación), no solo el resumen.
+
 ### Añadido
 
+- **Colector de Windows de grado SOC (`collectors/windows_collect.ps1`), solo
+  lectura.** Dos familias de telemetría con degradación elegante y **manifiesto de
+  salud** (qué se recogió y qué se omitió y por qué): (A) **Registro de eventos** —
+  Security 4624/4625/4688/4720/4732/4728/4698/**4699/4702/4697**/1102, System
+  7045/104, PowerShell **4104**, **Microsoft Defender/Operational 5001**, y
+  **Sysmon** EID 1/3 si está instalado (proceso con línea de comandos y proceso
+  padre SIN depender de la auditoría 4688); (B) **Estado en vivo sin admin** —
+  Microsoft Defender/firewall apagados (R24), exclusiones de Defender (R27),
+  persistencia por suscripción de eventos **WMI** (R28) y arranque automático
+  (claves Run, carpeta Inicio, tareas/servicios con indicios) (R26). Conecta por
+  fin los colectores en vivo de **R24/R26/R27/R28** en Windows. Modos
+  `-Mode todo|eventos|estado`; JSON ASCII-safe; `.ps1` en UTF-8 con BOM (PS 5.1).
+  Heurística de «sospechoso» afinada para ~0 falsos positivos en un PC limpio
+  (un LOLBin por sí solo no alerta; sí con ruta temporal, PowerShell codificado o
+  LOLBin+URL). Contrato fijado por `tests/test_contrato_windows.py`.
+- **Interoperabilidad con SIEM (sin dependencias, `vigia_soc/siem.py`).**
+  `export --formato cef` emite **CEF** (Common Event Format) ingerible por
+  ArcSight/Splunk/QRadar/Sentinel; `export --formato ndjson` emite **NDJSON**
+  enriquecido con la técnica ATT&CK de cada alerta para Elastic/Wazuh/OpenSearch.
+  Escapado CEF correcto de `\`, `|`, `=` y saltos de línea. Pruebas en
+  `tests/test_siem.py`.
+- **Capa para el MITRE ATT&CK Navigator** (`navegador`): genera un `.json`
+  (layer 4.5) que se carga en el Navigator oficial y pinta el mapa de calor de
+  las técnicas detectadas (score = nº de reglas que la activaron). El alcance
+  honesto se mantiene: una alerta es una hipótesis, no una atribución.
+- **Motor Sigma mínimo (subset stdlib, `vigia_soc/sigma.py`).** Permite usar
+  reglas estilo **Sigma** (JSON o un subconjunto de YAML) contra la telemetría:
+  comando `sigma <carpeta>` carga las reglas, evalúa por evento y guarda las
+  coincidencias como alertas `SG:`. Modificadores soportados: `contains`,
+  `startswith`, `endswith`, `all`, `re`, `cidr`; condiciones `and/or/not`,
+  paréntesis y `N of …`/`all of …`. **Límite honesto declarado:** coincidencia
+  por evento individual, sin correlación temporal (`count`/`near` → regla «no
+  soportada», nunca descartada en silencio). Pruebas en `tests/test_sigma.py`.
+- **Autenticación del panel por token de sesión.** `serve()` genera un token
+  aleatorio, lo inyecta en el panel (nunca viaja por la URL) y las acciones POST
+  (`/api/scan`, `/api/kill`) lo exigen, comparado en **tiempo constante**
+  (`hmac.compare_digest`), además de la cabecera anti-CSRF. Pruebas en
+  `tests/test_server_seguridad.py`.
+- **Regla R30 — Inhibición de recuperación del sistema (precursor de
+  ransomware).** Detecta en la línea de comandos (4688) el borrado de *shadow
+  copies* y la desactivación de la recuperación: `vssadmin/wmic shadowcopy
+  delete`, `wbadmin delete`, `bcdedit … recoveryenabled no`. Severidad ALTA,
+  confianza ALTA, MITRE `T1490`. Es la señal más accionable **antes** del cifrado.
+  6 pruebas (`tests/test_deteccion_ransomware.py`).
+- **Informe ejecutivo conectado al panel** (`GET /informe.html`): el botón
+  «Imprimir informe (PDF)» ahora abre el informe real de `report.py`, no una
+  impresión del tablero. Antes solo existía por CLI.
+- **Playbooks de respuesta para R12–R20 y R30** (antes esas alertas salían sin
+  plan de acción en el panel). R16/R17 siguen sin playbook a propósito
+  (informativas). Cobertura verificada por prueba.
+- **Panel más usable:** el auto-refresco ya no cierra el detalle de una alerta
+  que estás leyendo ni el buscador con foco; el menú lateral es accesible por
+  teclado (Tab/Enter/Espacio, `aria-current`) con foco visible; mayor contraste
+  del texto tenue (WCAG AA).
+- **Empaquetado/calidad:** extras dev-only en `pyproject.toml`
+  (`ruff`/`mypy`/`coverage`/`bandit`) y config `[tool.ruff]`/`[tool.mypy]` — el
+  núcleo sigue cero-dependencias; índice SQLite `alerts(timestamp)`;
+  `static/brand/*` empaquetado.
+- **Más pruebas de regresión** sobre defensas que estaban sin cobertura:
+  endurecimiento del servidor (`tests/test_server_seguridad.py`), inyección de
+  fórmulas CSV y validación de host (`tests/test_cli.py`), determinismo del `id`
+  y *fuzz* de validación (`tests/test_modelo_robustez.py`); interoperabilidad
+  SIEM/Navigator (`tests/test_siem.py`), motor Sigma (`tests/test_sigma.py`) y
+  token del panel; contrato colector Windows↔detección (`tests/test_contrato_windows.py`).
+  **Batería: 206 pruebas en verde.**
+- **Mapeo a MITRE ATT&CK (`vigia_soc/mitre.py`).** Cada regla R01–R29 se ubica en
+  el marco ATT&CK for Enterprise con su(s) técnica(s) y táctica(s) reales
+  (p. ej. R25 → T1070.001, R24/R27 → T1562.001, R28 → T1546.003, R07/R08 → T1110).
+  El mapeo es orientativo y honesto: las reglas puramente informativas (R16/R17)
+  no mapean a ninguna técnica ofensiva. Se expone en el panel (nueva vista **MITRE
+  ATT&CK** con cobertura por táctica y enlace a attack.mitre.org), en el detalle de
+  cada alerta y en el informe ejecutivo. 7 pruebas nuevas (`tests/test_mitre.py`).
+- **Informe ejecutivo en HTML/PDF (`vigia_soc/report.py` + comando `informe`).** Un
+  solo archivo `.html` autocontenido (sin dependencias) con diseño sobrio tema
+  claro, listo para «Imprimir → Guardar como PDF»: resumen ejecutivo, distribución
+  por fase de la Cyber Kill Chain, cobertura MITRE ATT&CK y detalle de alertas con
+  severidad, confianza, técnica y recomendación. Todo el texto dinámico se escapa
+  (sin inyección de HTML). `python -m vigia_soc informe --out data/informe.html
+  [--abrir]`. 9 pruebas nuevas (`tests/test_report.py`).
+- **Colector de telemetría de Windows (`collectors/windows_collect.ps1`).** Exporta
+  en JSONL con el esquema de VIGÍA-SOC los canales de Seguridad (4624/4625/4688/
+  4720/4732/4728/4698/1102), Sistema (7045 servicio nuevo, 104) y PowerShell (4104
+  bloque de script), listo para `ingest`. Solo lectura; degrada con aviso si un
+  canal no tiene permisos (sin romper el resto). Prueba de contrato que fija la
+  forma del JSONL y las reglas que alimenta (`tests/test_windows_collector.py`).
+- **Autodiagnóstico (`vigia_soc/doctor.py` + comando `doctor`).** Comprueba Python,
+  permisos de la carpeta de datos, apertura de la base de datos, puerto del panel
+  libre y dependencias opcionales (scapy, colectores), en lenguaje claro y sin
+  cambiar nada. `python -m vigia_soc doctor`. 7 pruebas nuevas (`tests/test_doctor.py`).
+- **Lanzador único premium (`VIGIA-SOC.ps1` + `Iniciar-VIGIA-SOC.bat`).** Menú de
+  un clic en PowerShell con vigilancia en vivo, análisis, demostración, informe
+  ejecutivo, recolección de eventos de Windows, autodiagnóstico y aprendizaje de lo
+  normal. El `.bat` de doble clic lanza el menú con la política de ejecución
+  limitada a esa sesión. El lanzador clásico `VIGIA-SOC.bat` también suma las
+  opciones de Informe y Autodiagnóstico.
 - **Nombre de cada equipo de la red (radar «¿quién está en mi red?»).** El panel
   (Módulo 07 / Tu red) ya identifica a los dispositivos por su nombre, no solo por
   IP y MAC. En Windows la tabla ARP no trae el nombre, así que se resuelve aparte,

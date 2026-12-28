@@ -22,7 +22,18 @@ classifiers = [
     "Topic :: System :: Monitoring",
 ]
 dynamic = ["version"]
+# El núcleo NO tiene dependencias de terceros (solo biblioteca estándar).
 dependencies = []
+
+# Herramientas SOLO de desarrollo/CI (nunca las importa vigia_soc en ejecución):
+# el núcleo sigue siendo cero-dependencias.
+[project.optional-dependencies]
+dev = [
+    "ruff>=0.6",
+    "mypy>=1.11",
+    "coverage>=7.6",
+    "bandit>=1.7",
+]
 
 [project.urls]
 Homepage = "https://github.com/Toshinori2004/vigia-soc"
@@ -40,4 +51,19 @@ version = { attr = "vigia_soc.__version__" }
 include = ["vigia_soc*"]
 
 [tool.setuptools.package-data]
-vigia_soc = ["static/*"]
+vigia_soc = ["static/*", "static/brand/*"]
+
+[tool.ruff]
+line-length = 140
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+ignore = ["E501"]  # la longitud de línea la gobierna line-length, no el linter
+
+[tool.mypy]
+python_version = "3.10"
+ignore_missing_imports = true
+warn_unused_ignores = true
+# Adopción gradual: no se exige tipado estricto en todo el árbol todavía.
+check_untyped_defs = true

@@ -3,7 +3,7 @@
    un único azul de acento y colores de severidad apagados. */
 :root{
   --bg:#f4f6f9; --surface:#ffffff; --surface-2:#fafbfc;
-  --ink:#1b2733; --ink-soft:#5a6b7b; --ink-faint:#8795a4;
+  --ink:#1b2733; --ink-soft:#5a6b7b; --ink-faint:#6b7886;
   --line:#e1e6ec; --line-strong:#cfd7e0;
   --accent:#2b5f9e; --accent-soft:#eaf1f8;
   --red:#c0392b; --amber:#b9772b; --green:#2f8f5b; --slate:#475569;
@@ -253,3 +253,9 @@ footer{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-s
   .app{display:block}.view{display:block!important}.content{max-width:none;padding:0}
   .panel{break-inside:avoid;box-shadow:none;border-color:var(--line-strong)}
   table{min-width:0}body{background:#fff}}
+
+/* Accesibilidad: foco de teclado siempre visible (sobrio, un anillo azul). */
+.nav-item:focus-visible,.refresh:focus-visible,.danger:focus-visible,
+button:focus-visible,a:focus-visible,[tabindex]:focus-visible,
+select:focus-visible,input:focus-visible{
+  outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}

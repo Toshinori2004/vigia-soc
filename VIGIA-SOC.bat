@@ -23,16 +23,20 @@ echo.
 echo    [1]  Vigilancia en vivo   (vigila tu red y tu equipo y te avisa)
 echo    [2]  Analizar ahora       (una foto de tu equipo y tu red)
 echo    [3]  Ver demostracion     (datos de laboratorio)
-echo    [4]  Marcar todo como normal (deja de avisar de lo actual)
-echo    [5]  Salir
+echo    [4]  Informe ejecutivo    (resumen para imprimir/compartir en PDF)
+echo    [5]  Autodiagnostico      (revisa que todo este listo)
+echo    [6]  Marcar todo como normal (deja de avisar de lo actual)
+echo    [7]  Salir
 echo.
 set "op="
-set /p "op=Elige una opcion (1-5) y presiona Enter: "
+set /p "op=Elige una opcion (1-7) y presiona Enter: "
 if "%op%"=="1" goto vivo
 if "%op%"=="2" goto analizar
 if "%op%"=="3" goto demo
-if "%op%"=="4" goto aprender
-if "%op%"=="5" exit /b
+if "%op%"=="4" goto informe
+if "%op%"=="5" goto doctor
+if "%op%"=="6" goto aprender
+if "%op%"=="7" exit /b
 goto menu
 
 :freeport
@@ -69,6 +73,24 @@ echo.
 echo  Abriendo panel en http://127.0.0.1:8765  (cierra con Ctrl+C)
 start "" http://127.0.0.1:8765
 %PY% -m vigia_soc serve
+goto menu
+
+:informe
+echo.
+echo  Generando informe ejecutivo a partir del ultimo analisis...
+%PY% -m vigia_soc --db data\real.db informe --out data\informe.html --abrir
+echo.
+echo  En el navegador: boton "Imprimir / Guardar como PDF".
+pause
+goto menu
+
+:doctor
+echo.
+echo  Autodiagnostico: comprobando que todo este listo...
+echo.
+%PY% -m vigia_soc --db data\real.db doctor
+echo.
+pause
 goto menu
 
 :aprender

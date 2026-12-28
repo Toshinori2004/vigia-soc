@@ -21,6 +21,7 @@ CREATE TABLE IF NOT EXISTS alerts (
  confianza TEXT NOT NULL DEFAULT 'MEDIA'
 );
 CREATE INDEX IF NOT EXISTS idx_alerts_phase ON alerts(phase);
+CREATE INDEX IF NOT EXISTS idx_alerts_time ON alerts(timestamp);
 '''
 
 def connect(db):

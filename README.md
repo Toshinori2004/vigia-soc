@@ -58,7 +58,10 @@ VIGÍA-SOC nace como proyecto educativo y crece como herramienta de cibersegurid
 ## Características
 
 - 🧩 **Normalización estricta** de eventos heterogéneos a un contrato único, con identificador **SHA-256** (deduplicación idempotente).
-- 🔗 **29 reglas (R01–R29)** con correlación por ventana temporal, cada una con fase, severidad, recomendación, **confianza (BAJA/MEDIA/ALTA)** y evidencia.
+- 🔗 **30 reglas (R01–R30)** con correlación por ventana temporal, cada una con fase, severidad, recomendación, **confianza (BAJA/MEDIA/ALTA)** y evidencia.
+- 🧯 **Precursor de ransomware (R30)**: detecta el borrado de *shadow copies* y la desactivación de la recuperación (`vssadmin/wmic shadowcopy delete`, `wbadmin delete`, `bcdedit … recoveryenabled no`) — la señal más accionable **antes** del cifrado (MITRE T1490).
+- 🎛️ **Mapeo a MITRE ATT&CK**: cada regla se ubica en el marco ATT&CK (técnica + táctica), con vista de cobertura en el panel y en el informe ejecutivo. Honesto: las reglas informativas no afirman técnicas ofensivas.
+- 📄 **Informe ejecutivo** en HTML autocontenido (listo para «Imprimir → PDF»), accesible desde la CLI (`informe`) y **desde el propio panel** (botón «Imprimir informe»).
 - 🛰️ **IDS de red por flujos (sensor pasivo):** detecta **escaneos entrantes** contra tu equipo (R29) leyendo la tabla de conexiones del sistema, sin capturar paquetes ni dependencias.
 - 📡 **Captura de paquetes opcional (IDS, nunca en línea):** con la dependencia *opcional* `scapy` y privilegios de administrador, `python -m vigia_soc captura` observa el tráfico TCP y ve también los **escaneos de media apertura** (SYN que no completan). Solo observa —jamás bloquea ni modifica tráfico— y si falta `scapy` degrada con un mensaje claro; el núcleo sigue siendo cero-dependencias.
 - 🎯 **Mapeo a la Cyber Kill Chain** (7 fases): del reconocimiento a las acciones sobre los objetivos.
@@ -76,7 +79,8 @@ VIGÍA-SOC nace como proyecto educativo y crece como herramienta de cibersegurid
 - 🛡️ **Contención manual** de procesos (*human-in-the-loop*): selección + confirmación, con PIDs del sistema protegidos.
 - 🚧 **IPS por regla de firewall — apagado por defecto y supervisado:** `vigia_soc` **nunca bloquea solo**. `ips-bloquear <IP>` propone el comando exacto (`netsh`/`iptables`) y solo lo aplica si confirmas con `--si`; cada bloqueo es **reversible** (`ips-desbloquear`) y queda registrado. La IP se valida (sin shell, anti-inyección) y aplicar requiere privilegios de administrador.
 - 🔬 **Análisis estático** de artefactos codificados (Base64/XOR/hex, entropía, **AST** sin `exec`/`eval`, extracción de IOC).
-- 🧪 **104 pruebas** automáticas (unittest) que corren igual en **Windows, Linux y Docker**.
+- 🪟 **Colector de Windows de grado SOC** (`collectors/windows_collect.ps1`, solo lectura): registro de eventos (Security, System, PowerShell 4104, Defender 5001 y **Sysmon** si está), más **estado en vivo sin administrador** (Defender/firewall apagados, exclusiones, persistencia **WMI**, arranque automático) con manifiesto de salud honesto. Modos `-Mode todo|eventos|estado`.
+- 🧪 **206 pruebas** automáticas (unittest) que corren igual en **Windows, Linux y Docker**.
 - 🐳 **Reproducible con Docker**; imagen pequeña y determinista.
 - 📦 **Cero dependencias de terceros en el núcleo** — solo la biblioteca estándar de Python. La única dependencia opcional es `scapy`, exclusiva del comando `captura`; sin ella todo lo demás funciona igual.
 
@@ -143,7 +147,9 @@ python -m vigia_soc <comando> [--db data/vigia.db]
 | `summary` | Resumen de métricas en JSON. |
 | `inspect <artefacto>` | Análisis estático de un artefacto, **sin ejecutarlo**. |
 | `respond` | Genera un plan de respuesta sugerido (no ejecuta acciones). |
-| `export <archivo.csv>` | Exporta las alertas a CSV. |
+| `export <archivo> [--formato csv\|cef\|ndjson]` | Exporta las alertas: CSV, **CEF** (ArcSight/Splunk/QRadar) o **NDJSON** enriquecido con ATT&CK (Elastic/Wazuh). |
+| `navegador [--out capa.json]` | Genera una capa para el **MITRE ATT&CK Navigator** (mapa de calor de técnicas). |
+| `sigma <carpeta>` | Evalúa reglas **Sigma** (JSON/YAML) contra los eventos y guarda coincidencias (`SG:`). Por evento, sin correlación temporal. |
 | `fim-baseline <carpeta>` / `fim-check <carpeta>` | Integridad SHA-256 de archivos. |
 | `serve [--port 8765] [--host 127.0.0.1]` | Panel web local de solo lectura. |
 
@@ -180,6 +186,7 @@ python -m vigia_soc <comando> [--db data/vigia.db]
 | R26 | 5 · Instalación | **Arranque automático sospechoso** (claves `Run`/`RunOnce`) | Filtro estrecho (ruta temporal, LOLBin o PowerShell codificado) |
 | R27 | 7 · Acciones s/ objetivos | **Exclusión de antivirus** configurada (`Get-MpPreference`) | Puede ser legítima si tú la pusiste (severidad media) |
 | R28 | 5 · Instalación | **Persistencia por suscripción de eventos WMI** (`root\subscription`) | Técnica sigilosa; se omite el consumidor por defecto de Windows |
+| R30 | 7 · Acciones s/ objetivos | **Inhibición de recuperación** (`vssadmin`/`wbadmin`/`bcdedit`): borra *shadow copies* o desactiva la recuperación | Precursor típico de ransomware (MITRE T1490); aísla el equipo y no reinicies |
 
 La columna de la fase **orienta el triage**, no es una verdad forense.
 
@@ -227,17 +234,20 @@ El operador selecciona el proceso y confirma; la función de contención protege
 python -m unittest discover -s tests -v
 ```
 
-104 pruebas cubren normalización, detección regla por regla, los sensores de red y puertos, la **captura opcional de paquetes** (transformación pura paquete→evento y degradación sin `scapy`), el **fabricante por MAC**, la **presencia** (reconexión/desconexión), los **accesos en vivo** (fuerza bruta), la **inteligencia de amenazas** (IOC), la **persistencia**, la **telemetría avanzada de Windows** (R21–R24), la **evasión, anti-forense y persistencia avanzada** (R25–R28), el **escaneo entrante por flujos** (R29) y la **confianza con correlación** (BAJA/MEDIA/ALTA), los avisos (escritorio y webhook) (análisis de `arp`, `netstat` y `/proc/net/tcp`), cabeceras de seguridad del panel y la contención (con un proceso "canario" que se crea y se finaliza dentro de la propia prueba).
+206 pruebas cubren normalización (incluido **determinismo del `id`** y *fuzz* de validación), detección regla por regla, los sensores de red y puertos, la **captura opcional de paquetes** (transformación pura paquete→evento y degradación sin `scapy`), el **fabricante por MAC**, la **presencia** (reconexión/desconexión), los **accesos en vivo** (fuerza bruta), la **inteligencia de amenazas** (IOC), la **persistencia**, la **telemetría avanzada de Windows** (R21–R24), la **evasión, anti-forense y persistencia avanzada** (R25–R28), el **escaneo entrante por flujos** (R29), la **inhibición de recuperación / ransomware** (R30), el **mapeo MITRE ATT&CK**, el **informe ejecutivo** (escapado de HTML) y la **confianza con correlación** (BAJA/MEDIA/ALTA), los avisos (escritorio y webhook), el **endurecimiento del servidor** (lista blanca de Host anti-rebinding, tope de cuerpo, cerrojo de escaneo, anti-path-traversal de `/brand/`), la **inyección de fórmulas CSV**, la **validación de host** y la contención (con un proceso "canario" que se crea y se finaliza dentro de la propia prueba), la **interoperabilidad SIEM** (CEF/NDJSON y capa para el ATT&CK Navigator), el **motor Sigma** (modificadores, condiciones y subset YAML) y la **autenticación por token** del panel.
 
 <div align="center"><img src="docs/img/pruebas-kali.png" width="640"></div>
 
 ## Seguridad del propio software
 
 - Escucha solo en `127.0.0.1` (la opción `0.0.0.0` es exclusiva del contenedor/laboratorio).
+- **Lista blanca de cabecera `Host`** en el enlace local: defensa contra **DNS-rebinding**.
 - **Content-Security-Policy** estricta; valores del panel insertados como texto (mitiga XSS).
-- Acciones con efecto protegidas con cabecera **anti-CSRF**; PID del sistema **protegidos**.
+- Acciones con efecto protegidas con cabecera **anti-CSRF**; **tope de cuerpo** (64 KiB) y **cerrojo anti-escaneos** concurrentes; PID del sistema **protegidos**.
+- Ruta `/brand/` con lista blanca alfanumérica (**anti path-traversal**); análisis estático resistente a artefactos hostiles.
 - Recolectores de **solo lectura**; el análisis de artefactos **nunca ejecuta** el contenido.
-- Imagen Docker con usuario **sin privilegios**. Sin conexiones salientes ni CDN.
+- Exportación CSV con **neutralización de inyección de fórmulas**; informes HTML con todo el texto **escapado**.
+- Imagen Docker con usuario **sin privilegios**. Sin conexiones salientes ni CDN. CI con **privilegio mínimo** y **Dependabot**.
 
 Reporte de vulnerabilidades: ver [`SECURITY.md`](SECURITY.md).
 
@@ -252,12 +262,14 @@ VIGÍA-SOC crece por fases, a la vista de la comunidad. Próximos objetivos (no 
 - [x] **Fabricante por MAC (OUI)** y **presencia** de dispositivos (v0.4).
 - [x] **Accesos en vivo** (fuerza bruta) en Windows y Linux (v0.4).
 - [x] **Inteligencia de amenazas offline (IOC)** y **persistencia en vivo** (v0.5).
-- [ ] Mapeo a **MITRE ATT&CK** además de la Cyber Kill Chain.
-- [ ] Reglas declarativas (estilo Sigma) y autenticación del panel.
-- [ ] Reglas en formato **declarativo** (estilo Sigma) y más reglas.
-- [ ] Ingesta de **syslog**; etiquetas de fabricante (OUI) para los dispositivos.
-- [ ] Export a **STIX** y **notificaciones** (webhook / ntfy).
-- [ ] **Autenticación** del panel y agregación **multi-host**.
+- [x] Mapeo a **MITRE ATT&CK** además de la Cyber Kill Chain.
+- [x] **Informe ejecutivo** (HTML/PDF), **colector de Windows**, **autodiagnóstico** y **lanzador único**.
+- [x] **Endurecimiento de seguridad** del propio servidor (auditoría del panel de expertos).
+- [x] Reglas declarativas estilo **Sigma** (subset stdlib, por evento) y **autenticación por token** del panel.
+- [x] Exportación a **SIEM** (**CEF** / **NDJSON**) y capa para el **ATT&CK Navigator**.
+- [ ] Ingesta y exportación de **syslog**; medición empírica de falsos positivos con tráfico benigno.
+- [ ] Correlación temporal en reglas Sigma (`count`/`near`) y export a **STIX**.
+- [ ] Agregación **multi-host** y firma del ejecutable (Authenticode/PyInstaller).
 
 ¿Te interesa alguna? Abre un *issue* o un *pull request*.
 
