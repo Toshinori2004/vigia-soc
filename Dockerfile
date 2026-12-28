@@ -1,7 +1,7 @@
 # VIGIA-SOC — entorno reproducible.
 # La herramienta usa solo la biblioteca estandar de Python: no hay dependencias
 # que instalar (no requirements), por lo que la imagen es pequena y deterministica.
-FROM python:3.12-slim
+FROM python:3.15-slim
 
 LABEL org.opencontainers.image.title="VIGIA-SOC"
 LABEL org.opencontainers.image.description="SOC educativo: correlacion de telemetria y Cyber Kill Chain (solo biblioteca estandar de Python)."
