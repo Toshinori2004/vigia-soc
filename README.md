@@ -80,7 +80,9 @@ VIGÍA-SOC nace como proyecto educativo y crece como herramienta de cibersegurid
 - 🚧 **IPS por regla de firewall — apagado por defecto y supervisado:** `vigia_soc` **nunca bloquea solo**. `ips-bloquear <IP>` propone el comando exacto (`netsh`/`iptables`) y solo lo aplica si confirmas con `--si`; cada bloqueo es **reversible** (`ips-desbloquear`) y queda registrado. La IP se valida (sin shell, anti-inyección) y aplicar requiere privilegios de administrador.
 - 🔬 **Análisis estático** de artefactos codificados (Base64/XOR/hex, entropía, **AST** sin `exec`/`eval`, extracción de IOC).
 - 🪟 **Colector de Windows de grado SOC** (`collectors/windows_collect.ps1`, solo lectura): registro de eventos (Security, System, PowerShell 4104, Defender 5001 y **1116/1117** —amenaza detectada—, y **Sysmon** si está), más **estado en vivo sin administrador** (Defender/firewall apagados, exclusiones, persistencia **WMI**, arranque automático) con manifiesto de salud honesto. Modos `-Mode todo|eventos|estado`.
-- 🧪 **211 pruebas** automáticas (unittest) que corren igual en **Windows, Linux y Docker**.
+- 🚑 **Respuesta supervisada en Windows** (`collectors/windows_respond.ps1`): bloqueo/desbloqueo de IP por regla de firewall, finalización de proceso y aislamiento del equipo — **en simulacro por defecto** (`-Execute` para aplicar), con los PID del sistema protegidos y sin poder bloquear el loopback ni una IP propia. Espejo del responder de Linux.
+- ⏱️ **Instalador de recolección periódica** (`collectors/Install-VigiaCollector.ps1`): crea una tarea programada que corre el colector y lo ingesta cada N minutos (también en simulacro por defecto).
+- 🧪 **211 pruebas** Python (unittest) que corren igual en **Windows, Linux y Docker**, más **31 pruebas Pester** del tooling PowerShell (Windows).
 - 🐳 **Reproducible con Docker**; imagen pequeña y determinista.
 - 📦 **Cero dependencias de terceros en el núcleo** — solo la biblioteca estándar de Python. La única dependencia opcional es `scapy`, exclusiva del comando `captura`; sin ella todo lo demás funciona igual.
 
@@ -227,7 +229,7 @@ VIGÍA-SOC **no bloquea de forma automática**. La contención convierte una hip
 
 <div align="center"><img src="docs/img/flujo.png" width="760"></div>
 
-El operador selecciona el proceso y confirma; la función de contención protege los PID del sistema (0–4) y el propio servidor, y usa `taskkill` en Windows o `SIGKILL` en POSIX. Las acciones con efecto exigen una cabecera anti-CSRF propia (`X-Vigia`), de modo que solo el panel puede invocarlas.
+El operador selecciona el proceso y confirma; la función de contención protege los PID del sistema (0–4) y el propio servidor, y usa `taskkill` en Windows o `SIGKILL` en POSIX. Las acciones con efecto exigen una cabecera anti-CSRF propia (`X-Vigia`), de modo que solo el panel puede invocarlas. Fuera del panel, `collectors/windows_respond.ps1` ofrece esas mismas acciones desde PowerShell —y además bloqueo de IP por firewall y aislamiento del equipo— en **simulacro por defecto** (`-Execute` para aplicar), con los mismos candados de PID y la negativa a bloquear IPs propias.
 
 ## Pruebas
 

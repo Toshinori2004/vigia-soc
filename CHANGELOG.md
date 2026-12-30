@@ -42,6 +42,24 @@ y el proyecto se adhiere al [Versionado Semántico](https://semver.org/lang/es/)
 
 ### Añadido
 
+- **Respuesta y contención supervisada en Windows (`collectors/windows_respond.ps1`).**
+  Espejo en Windows del responder de Linux, con *humano en el bucle* y **simulacro
+  por defecto**: bloqueo/desbloqueo de IP por regla de firewall, finalización de
+  proceso y aislamiento (reversible) del equipo. Candados iguales a
+  `vigia_soc/actions.py`: nunca finaliza los PID del sistema (0–4) ni el propio
+  proceso, nunca bloquea el loopback, `0.0.0.0` ni una IP propia, honra
+  `-WhatIf`/`-Confirm` y deja un registro JSONL de auditoría. Es *dot-sourceable*
+  (cargarlo no ejecuta nada), por eso se puede probar con Pester.
+- **Instalador de recolección periódica (`collectors/Install-VigiaCollector.ps1`).**
+  Crea o quita una tarea programada que corre el colector y lo ingesta cada N
+  minutos; convierte la foto por ejecución en vigilancia continua. Simulacro por
+  defecto (`-Execute` para aplicar).
+- **Pruebas Pester (3.4, el integrado en Windows PowerShell 5.1) del tooling
+  PowerShell** (`tests/windows_respond.Tests.ps1`,
+  `tests/Install-VigiaCollector.Tests.ps1`): **31 pruebas** de las guardas de
+  IP/PID, los planes de respuesta y las costuras de efecto (netsh / `Stop-Process`
+  / schtasks) interceptadas con Mock, sin tocar el firewall ni matar procesos
+  reales.
 - **Colector de Windows de grado SOC (`collectors/windows_collect.ps1`), solo
   lectura.** Dos familias de telemetría con degradación elegante y **manifiesto de
   salud** (qué se recogió y qué se omitió y por qué): (A) **Registro de eventos** —

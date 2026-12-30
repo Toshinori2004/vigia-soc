@@ -86,6 +86,25 @@ de `details`), lo pasa por `normalize`+`detect` y afirma el `rule_id`. Si alguie
 cambia un nombre de campo en el colector o en `detection.py`, la regla deja de
 dispararse y la prueba lo caza. Incluye un caso NEGATIVO (autorun benigno → sin R26).
 
+## Tooling PowerShell que actúa (no es colector)
+Los colectores son solo lectura; la **respuesta** vive aparte y supervisada:
+- `collectors/windows_respond.ps1` — bloqueo/desbloqueo de IP (firewall),
+  finalización de proceso y aislamiento del equipo. **Simulacro por defecto**
+  (`-Execute` para aplicar). Candados espejo de `vigia_soc/actions.py`: PID 0–4 y
+  el propio proceso intocables; no se bloquea loopback/`0.0.0.0`/IP propia.
+- `collectors/Install-VigiaCollector.ps1` — crea/quita la tarea programada que
+  corre el colector y lo ingesta cada N minutos.
+
+**Convención de pruebas (TDD con Pester):** estos `.ps1` son *dot-sourceable* —el
+guard `if ($MyInvocation.InvocationName -ne '.')` evita que al cargarlos corra el
+dispatcher—, así Pester carga las funciones sin efectos. Los efectos (netsh,
+`Stop-Process`, schtasks) se aíslan en funciones-costura (`Invoke-VigiaNetshBlock`,
+`Invoke-VigiaSchtasks`) que las pruebas interceptan con `Mock` + `Assert-MockCalled`.
+Usa **Pester 3.4** (el integrado en PS 5.1): sintaxis `Should Be`, **no** `Should -Be`.
+Las acciones destructivas usan `SupportsShouldProcess` con `ConfirmImpact='Medium'`
+(no fuerza prompt interactivo, igual que `actions.py`; la puerta humana es el
+`-Execute` del dispatcher). Corre: `Invoke-Pester -Script .\tests\windows_respond.Tests.ps1`.
+
 ## Verificación en vivo (cuando se pueda)
 Ejecuta el `.ps1` en una consola real y revisa que emite JSONL válido; luego
 `python -m vigia_soc --db data/real.db ingest salida.jsonl`. El modo `estado`
